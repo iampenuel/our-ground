@@ -53,6 +53,15 @@ function googlePayload(e:Record<string,unknown>){
   }
   return {};
 }
+/** Official google/api/error_reason.proto values only. HTTP 403 by itself
+ * cannot distinguish project billing, API-key restrictions or visitor access. */
+export function googleProviderConfigurationFailure(error:unknown):'billing'|'authentication'|undefined {
+  const body=googlePayload(obj(error));
+  const details=Array.isArray(body.details)?body.details.slice(0,16):[];
+  const reasons=details.map(obj).filter(item=>item['@type']==='type.googleapis.com/google.rpc.ErrorInfo'&&item.domain==='googleapis.com').map(item=>item.reason);
+  if(reasons.includes('BILLING_DISABLED'))return 'billing';
+  if(reasons.includes('API_KEY_INVALID')||reasons.includes('API_KEY_SERVICE_BLOCKED'))return 'authentication';
+}
 /** Shared structured Google RetryInfo/Retry-After parser. Never infer a reset. */
 export function googleRetryAfterSeconds(error:unknown,now=Date.now()):number|undefined {
   const input=obj(error),body=googlePayload(input);

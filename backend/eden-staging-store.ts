@@ -8,7 +8,11 @@ type Env=Record<string,string|undefined>;
 const clients=new WeakMap<Env,ReturnType<typeof postgres>>();
 // Only the fixed internal command shapes used by hosted Eden are understood.
 // No Redis scripts, arbitrary keys or arbitrary SQL are executed on this path.
-export async function stagingEdenStore(env:Env,command:string[]) {
+export async function stagingEdenStore(env:Env,command:string[]):Promise<unknown> {
+  if(command[0]==='MGET'){
+    if(command.length<2||command.length>68||command.slice(1).some(key=>!/^og:adult:eden:v1:(rate|live):[\w:.\-]{1,220}$/.test(key)))throw Error('Unsupported staging reads');
+    return Promise.all(command.slice(1).map(key=>stagingEdenStore(env,['GET',key])));
+  }
   const config=stagingLimitConfig(env);
   const [cmd]=command;
   const key=cmd==='EVAL'?command[3]:command[1];

@@ -8,7 +8,11 @@ import {connectEdenLive} from '../src/eden/live/transport.ts';
 
 export async function probeOverlap(origin,protectionToken,primaryOpen){
  const result={status:'FAIL',stage:'origin'};
- if(!/^https:\/\/ourground-staging-(?:[a-z0-9]+|git-eden10)-penuels-projects-aa802b06\.vercel\.app$/.test(origin)||!protectionToken)return result;
+ const staging=/^https:\/\/ourground-staging-(?:[a-z0-9]+|git-eden10)-penuels-projects-aa802b06\.vercel\.app$/.test(origin);
+ const productionCandidate=process.env.EDEN_QA_PRODUCTION_CANDIDATE==='1'
+   && process.env.EDEN_QA_FREE_TIER_CONFIRMED==='gen-lang-client-0351735652'
+   && /^https:\/\/ourground-[a-z0-9]+-penuels-projects-aa802b06\.vercel\.app$/.test(origin);
+ if(!(staging||productionCandidate)||!protectionToken)return result;
  const api=await request.newContext({baseURL:origin,extraHTTPHeaders:{Origin:origin,'x-vercel-trusted-oidc-idp-token':protectionToken}});
  let bearer,call,wire;
  async function post(path,data){
@@ -28,6 +32,7 @@ export async function probeOverlap(origin,protectionToken,primaryOpen){
    if(!status.ok()||policy?.seats!==2)throw Error();result.policy=policy;
    bearer=(await post('session',{noticeVersion,acknowledged:true})).body.sessionToken;if(!bearer)throw Error();
    const context={page:'home',radius:10,resultCount:0,resourceIds:[],directory:'public',synthetic:false};
+   if((await post('live/availability',{noticeVersion})).body.available!==true)throw Error();
    const {body,date}=await post('live/token',{context,noticeVersion,liveAudioAcknowledged:true,nonce:randomBytes(32).toString('base64url')});
    const t=validateHostedLiveClock(body,date,0);if(!t)throw Error();call=t.callId;
    result.stage='google-setup';result.model=t.model;result.voice=t.voiceName;

@@ -18,9 +18,10 @@ try{
  let minted=0,leases=new Set(),packets=0,streamEnds=0,sockets=0;
  const events=[];
  await p.route(origin+'/api/v1/eden/hosted/session',r=>r.fulfill({json:{sessionToken:'f'.repeat(43),expiresAt:new Date(Date.now()+900000)}}));
+ await p.route(origin+'/api/v1/eden/hosted/live/availability',r=>r.fulfill({json:{available:true,scope:'application'}}));
  await p.route(origin+'/api/v1/eden/hosted/live/token',r=>{
    if(leases.size)throw Error('Overlapping fixture lease');minted++;const callId=randomBytes(32).toString('base64url');leases.add(callId);
-   return r.fulfill({headers:{date:new Date().toUTCString()},json:{token:'auth_tokens/fixture-only',model:EDEN_LIVE_MODEL,voiceName:'Aoede',callId,maxCallSeconds:595,expiresAt:new Date(Date.now()+595000).toISOString(),newSessionExpiresAt:new Date(Date.now()+55000).toISOString(),config:{...buildEdenLiveConfig({directory:true}),...(baseline?{temperature:.3}:{})}}});
+   return r.fulfill({headers:{date:new Date().toUTCString()},json:{token:'auth_tokens/fixture-only',model:EDEN_LIVE_MODEL,voiceName:'Aoede',callId,maxCallSeconds:295,expiresAt:new Date(Date.now()+295000).toISOString(),newSessionExpiresAt:new Date(Date.now()+55000).toISOString(),config:{...buildEdenLiveConfig({directory:true}),...(baseline?{temperature:.3}:{})}}});
  });
  await p.route(origin+'/api/v1/eden/hosted/live/connected',r=>{assert(leases.has(r.request().postDataJSON().callId));return r.fulfill({json:{connected:true}});});
  await p.route(origin+'/api/v1/eden/hosted/live/end',r=>{assert(leases.delete(r.request().postDataJSON().callId));return r.fulfill({json:{ended:true}});});
