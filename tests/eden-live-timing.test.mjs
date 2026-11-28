@@ -94,3 +94,24 @@ test('pending setup permits produce a short retry rather than a false next-day a
    }
  }finally{Date.now=original;}
 });
+
+test('only explicit Google configuration reasons distinguish billing and API-key failures without leaking diagnostics',async()=>{
+ const now=Date.UTC(2026,10,27,12);
+ const detail=reason=>({'@type':'type.googleapis.com/google.rpc.ErrorInfo',domain:'googleapis.com',reason,metadata:{consumer:'private-project-canary',service:'generativelanguage.googleapis.com'}});
+ const cases=[
+   [{status:403,error:{details:[detail('BILLING_DISABLED')]}},'EDEN_LIVE_PROVIDER_BILLING'],
+   [{status:400,message:JSON.stringify({error:{details:[detail('API_KEY_INVALID')],message:'private-message-canary'}})},'EDEN_LIVE_PROVIDER_AUTHENTICATION'],
+   [{status:403,error:{details:[detail('API_KEY_SERVICE_BLOCKED')]}},'EDEN_LIVE_PROVIDER_AUTHENTICATION'],
+   [{status:403,error:{message:'BILLING_DISABLED private-message-canary'}},'EDEN_LIVE_PROVIDER_UNAVAILABLE'],
+   [{status:403,error:{details:[{...detail('BILLING_DISABLED'),domain:'unknown.example'}]}},'EDEN_LIVE_PROVIDER_UNAVAILABLE'],
+   [{status:403,error:{details:[detail('UNRECOGNIZED_REASON')]}},'EDEN_LIVE_PROVIDER_UNAVAILABLE'],
+ ];
+ for(const [error,code]of cases){
+   await assert.rejects(issueEdenLiveToken('synthetic','a'.repeat(43),now+300000,true,undefined,undefined,async()=>{throw error;},()=>now),failure=>{
+     assert.equal(failure.code,code);assert.equal(failure.status,503);
+     assert.equal(failure.retryAfterSeconds,undefined);assert.equal(failure.resetAt,undefined);
+     assert.doesNotMatch(JSON.stringify(failure),/private-|consumer|metadata|BILLING_DISABLED|API_KEY_INVALID/);
+     return true;
+   });
+ }
+});

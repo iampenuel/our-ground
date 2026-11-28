@@ -2,7 +2,7 @@ import { GoogleGenAI } from '@google/genai';
 import type { CreateAuthTokenParameters } from '@google/genai';
 import { createHash, randomBytes } from 'node:crypto';
 import { isEdenHostedRuntime } from './eden-provider.ts';
-import { googleRetryAfterSeconds } from './eden-speech-quota.ts';
+import { googleProviderConfigurationFailure, googleRetryAfterSeconds } from './eden-speech-quota.ts';
 import { canonicalLiveTimestamp } from '../shared/eden-live-timing.ts';
 import { EDEN_LIVE_MAX_CALL_SECONDS, buildEdenLiveConfig } from '../shared/eden-live.ts';
 
@@ -139,6 +139,9 @@ export async function issueEdenLiveToken(secret:string, callId:string, expires:n
     combined.throwIfAborted();
   } catch (error) {
     const status = Number(object(error)?.status ?? object(error)?.code);
+    const configuration=googleProviderConfigurationFailure(error);
+    if(configuration==='billing')throw new EdenLiveError('EDEN_LIVE_PROVIDER_BILLING',503);
+    if(configuration==='authentication')throw new EdenLiveError('EDEN_LIVE_PROVIDER_AUTHENTICATION',503);
     throw new EdenLiveError(status === 429 ? 'EDEN_LIVE_PROVIDER_QUOTA' : combined.aborted ? 'EDEN_LIVE_CANCELLED' : 'EDEN_LIVE_PROVIDER_UNAVAILABLE', status === 429 ? 429 : 503,status===429?googleRetryAfterSeconds(error,now()):undefined);
   }
   const returned = object(result), token = returned?.name;

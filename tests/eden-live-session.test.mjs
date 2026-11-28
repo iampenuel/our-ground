@@ -690,3 +690,29 @@ test('voice admission explains personal, shared and provider limits with only au
    }finally{h.cleanup();}
  }
 });
+
+test('provider configuration failures remain distinct from quota and release capture without automatic retry',async()=>{
+ for(const [code,copy] of [
+   ['EDEN_LIVE_PROVIDER_BILLING',/billing configuration/],
+   ['EDEN_LIVE_PROVIDER_AUTHENTICATION',/could not authorize/],
+ ]){
+   const error=new EdenLiveServiceError('application',503,code);
+   assert.equal(error.code,code);
+   let attempts=0;
+   const h=harness({options:{getToken:async()=>{attempts++;throw error;}}});
+   try{
+     await h.controller.start({microphoneConsent:true});
+     const snapshot=h.controller.snapshot;
+     assert.equal(snapshot.phase,'error');
+     assert.match(snapshot.reason,copy);
+     assert.match(snapshot.reason,/page controls/);
+     assert.doesNotMatch(snapshot.reason,/quota|allowance|try again|midnight/);
+     assert.equal(snapshot.diagnostic.serviceCode,code);
+     assert.equal(snapshot.diagnostic.retryAt,undefined);
+     assert.equal(snapshot.diagnostic.resetAt,undefined);
+     assert.equal(snapshot.microphoneActive,false);
+     assert.equal(attempts,1);
+     assert.equal(h.connections.length,0);
+   }finally{h.cleanup();}
+ }
+});
