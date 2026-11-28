@@ -3,7 +3,7 @@ import {EDEN_NOTICE_VERSION} from '../../shared/eden-assistant.ts';
 import {isEdenLiveCallId,edenLiveModelContext,validateEdenLiveContext,validateHostedLiveClock} from '../../shared/eden-live.ts';
 import {currentHostedContext} from './hosted-conversation.ts';
 import {createEdenLiveToolExecutor} from './live-actions.ts';
-import {createEdenLiveSession,EdenLiveServiceError,type EdenLiveSnapshot} from './live/session.ts';
+import {createEdenLiveSession,EdenLiveServiceError,edenLiveServiceMessage,type EdenLiveSnapshot} from './live/session.ts';
 import type {mountHostedPortrait} from './runtime/hosted-portrait.ts';
 
 type Options={
@@ -35,6 +35,17 @@ export function mountHostedLive(host:HTMLElement,o:Options){
   expiryWarning.setAttribute('role','status');expiryWarning.hidden=true;
   actions.insertAdjacentElement('afterend',expiryWarning);
   let previousStatus='',spoken=false,correlation='',tokenStatus:number|undefined;
+  let preflight:AbortController|undefined;
+  let retryBlockedUntil=0,retryMessage='';
+  const confirm=el<HTMLButtonElement>('[data-live-confirm]');
+  function rememberRetry(error:Pick<EdenLiveServiceError,'retryAfterSeconds'|'retryAt'>,message:string){
+    const wait=error.retryAfterSeconds!==undefined?error.retryAfterSeconds*1000:Date.parse(error.retryAt??'')-Date.now();
+    if(Number.isFinite(wait)&&wait>0){
+      retryBlockedUntil=performance.now()+Math.min(wait,31*86400000);
+      retryMessage=message;
+    }
+  }
+  function cancelPreflight(){preflight?.abort();preflight=undefined;confirm.disabled=false;}
   const indicator=el('[data-live-input]'),caption=el('[data-live-caption]');
   let sessionState:EdenLiveSnapshot|undefined,lastSentAt=-Infinity,lastSignalAt=-Infinity;
   function resetCaption(){caption.querySelector('span')!.textContent='';caption.hidden=true;}
@@ -102,6 +113,7 @@ export function mountHostedLive(host:HTMLElement,o:Options){
       timedDeadline=undefined;expiryWarning.hidden=true;expiryWarning.textContent='';
       executor=undefined;callId=undefined;
       const d=s.diagnostic;
+      if(s.phase==='error'&&d)rememberRetry(d,s.reason??'Voice is unavailable. You can continue by text.');
       if(correlation&&d){
         remember({reference:correlation,model:d.model,phase:s.phase,stage:d.failurePhase??s.phase,failure:d.failure,
           preparation:d.preparation,tokenHTTP:tokenStatus,service:d.serviceCode,serviceHTTP:d.serviceStatus,retryAt:d.retryAt,resetAt:d.resetAt,
@@ -161,16 +173,45 @@ export function mountHostedLive(host:HTMLElement,o:Options){
     onAudioLevel:level=>{if(spoken)o.portrait.level(level);}
   });
   const closeConsent=()=>{consent.hidden=true;call.hidden=false;o.changed(false);};
-  el('[data-live-cancel]').onclick=()=>{closeConsent();call.focus();};
-  el('[data-live-confirm]').onclick=()=>{
+  el('[data-live-cancel]').onclick=()=>{cancelPreflight();closeConsent();state.textContent='';call.focus();};
+  confirm.onclick=()=>{
+    if(preflight||confirm.disabled||consent.hidden)return;
     resetCaption();lastSentAt=lastSignalAt=-Infinity;correlation=crypto.randomUUID();tokenStatus=undefined;details.hidden=true;details.open=false;closeConsent();void live.start({microphoneConsent:true});
   };
   mute.onclick=()=>live.setMicrophoneMuted(!live.snapshot.microphoneMuted);
   el('[data-live-interrupt]').onclick=()=>live.stopSpeaking();
   el('[data-live-end]').onclick=()=>{live.end();call.focus();};
   return {
-    prompt(){o.changed(true);state.textContent='';consent.hidden=false;call.hidden=true;el('[data-live-confirm]').focus();},
-    end(){resetCaption();closeConsent();if(!['idle','ended','error','permission-required'].includes(live.snapshot.phase))live.end();},
-    dispose(){resetCaption();clearInterval(interval);live.dispose();}
+    async prompt(){
+      if(preflight)return;
+      if(performance.now()<retryBlockedUntil){state.textContent=retryMessage;return;}
+      o.changed(true);state.textContent='Checking voice availability…';consent.hidden=false;call.hidden=true;
+      confirm.disabled=true;el('[data-live-cancel]').focus();
+      const check=new AbortController();preflight=check;
+      const timeout=setTimeout(()=>check.abort(),8000);
+      correlation=crypto.randomUUID();
+      try{
+        await released;check.signal.throwIfAborted();
+        if(!await o.session(check.signal))throw new EdenLiveServiceError('access',403);
+        const result=await api('live/availability',{noticeVersion:EDEN_NOTICE_VERSION},check.signal);
+        check.signal.throwIfAborted();
+        if(result?.available!==true||result.scope!=='application')throw new EdenLiveServiceError('application',503);
+        state.textContent='';confirm.disabled=false;confirm.focus();
+      }catch(error){
+        if(preflight!==check)return;
+        const message=error instanceof EdenLiveServiceError?edenLiveServiceMessage(error):undefined;
+        state.textContent=message??'Voice availability could not be checked. You can use text or the page controls.';
+        if(error instanceof EdenLiveServiceError){
+          rememberRetry(error,state.textContent);
+          remember({reference:correlation,stage:'availability',service:error.code,serviceHTTP:error.status,retryAt:error.retryAt,resetAt:error.resetAt});
+        }
+        closeConsent();call.focus();
+      }finally{
+        clearTimeout(timeout);
+        if(preflight===check){preflight=undefined;confirm.disabled=false;}
+      }
+    },
+    end(){cancelPreflight();resetCaption();closeConsent();if(!['idle','ended','error','permission-required'].includes(live.snapshot.phase))live.end();},
+    dispose(){cancelPreflight();resetCaption();clearInterval(interval);live.dispose();}
   };
 }

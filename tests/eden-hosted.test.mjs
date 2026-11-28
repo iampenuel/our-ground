@@ -46,6 +46,7 @@ const ctx={page:'support',directory:'public',synthetic:false,resourceIds:rows.ma
 function memory(){
   const data=new Map();
   return async ([cmd,...args])=>{
+    if(cmd==='MGET')return args.map(key=>data.get(key)??null);
     if(cmd==='EVAL'){const key=args[2],n=(data.get(key)??0)+1;data.set(key,n);return n;}
     if(cmd==='SET'){if(args.includes('NX')&&data.has(args[0]))return null;data.set(args[0],args[1]);return 'OK';}
     const v=data.get(args[0]);if(cmd==='GETDEL'||cmd==='DEL')data.delete(args[0]);return v??null;
@@ -208,7 +209,7 @@ test('production Live requires explicit approval, the exact production project a
    const handle=createHostedEden(deps,{...env,...limits,VERCEL_PROJECT_ID:project,EDEN_LIVE_PRODUCTION_APPROVED:approved,VITE_EDEN_HOSTED_LIVE:client},{store:memory()});
    const r=await handle(new Request(origin+'/api/v1/eden/hosted/status',{headers:{cookie:age,'x-vercel-ip-country':'US'}}),'status');
    assert.equal(r.status,200);const body=await r.json();assert.equal(body.liveTokensAvailable,expected);
-   if(expected){assert.equal(body.liveTestLimits.teamStarts,16);assert.equal(body.liveTestLimits.seats,1);assert.equal(body.liveTestLimits.maxCallSeconds,600);}
+   if(expected){assert.equal(body.liveTestLimits.teamStarts,16);assert.equal(body.liveTestLimits.seats,1);assert.equal(body.liveTestLimits.maxCallSeconds,300);}
  }
 });
 
@@ -306,4 +307,39 @@ test('hosted courtesy stays one inference after verified search and selection, a
   const voice=await handle(req('speech',{speechTicket},{headers}),'speech');
   assert.equal(voice.status,200);assert.deepEqual(spoken,[reply]);
   assert.equal(voice.headers.get('x-eden-speech-voice'),'Aoede');
+});
+
+test('Live availability requires the signed adult and Eden sessions, US region, same origin and confirmed free-tier configuration',async()=>{
+  const config={...env,VERCEL_PROJECT_ID:'prj_4li6QnqulPgPbJpxMW2L9hczDNrS',
+    VITE_EDEN_HOSTED_LIVE:'true',EDEN_LIVE_PRODUCTION_APPROVED:'true',
+    EDEN_LIVE_TEAM_STARTS_PER_DAY:'24',EDEN_LIVE_TESTER_STARTS_PER_DAY:'4',
+    EDEN_LIVE_PROVIDER_ATTEMPTS_PER_DAY:'32',EDEN_LIVE_TESTER_ATTEMPTS_PER_DAY:'6',EDEN_LIVE_PROVIDER_SEATS:'1'};
+  const commands=[],memoryStore=memory();
+  let providerCalls=0;
+  const store=async command=>{commands.push(command);return memoryStore(command);};
+  const options={store,create:async()=>{providerCalls++;throw Error('No provider access expected');}};
+  const handle=createHostedEden(deps,config,options),path='live/availability';
+  const headers={cookie:await cookie()};
+  assert.equal((await handle(req(path,{noticeVersion},{headers}),path)).status,401);
+  const session=await handle(req('session',{noticeVersion,acknowledged:true},{headers}),'session');
+  headers.Authorization='Bearer '+(await session.json()).sessionToken;
+  commands.length=0;
+  const response=await handle(req(path,{noticeVersion},{headers}),path);
+  assert.equal(response.status,200);assert.deepEqual(await response.json(),{available:true,scope:'application'});
+  assert.match(response.headers.get('cache-control'),/no-store/);
+  assert(commands.every(command=>['GET','MGET'].includes(command[0])));
+  assert.equal(commands.filter(command=>command[0]==='MGET').length,1);
+  for(const extra of [{cookie:''},{cookie:await cookie()},{Origin:'https://outside.invalid'},{'x-vercel-ip-country':'CA'}]){
+    const denied=await handle(req(path,{noticeVersion},{headers:{...headers,...extra}}),path);
+    assert([401,403].includes(denied.status));
+  }
+  assert.equal((await handle(req(path,{noticeVersion:'old'},{headers}),path)).status,422);
+  assert.equal((await handle(req(path,{noticeVersion,context:ctx},{headers}),path)).status,422);
+  for(const override of [{EDEN_GEMINI_FREE_TIER_CONFIRMED:'false'},{VITE_EDEN_HOSTED_LIVE:'false'},{EDEN_LIVE_PROVIDER_SEATS:'3'}]){
+    const disabled=createHostedEden(deps,{...config,...override},options);
+    assert.equal((await disabled(req(path,{noticeVersion},{headers}),path)).status,403);
+  }
+  await handle(req('end',{},{headers}),'end');
+  assert.equal((await handle(req(path,{noticeVersion},{headers}),path)).status,401);
+  assert.equal(providerCalls,0);
 });

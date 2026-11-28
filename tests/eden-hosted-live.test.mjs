@@ -28,7 +28,7 @@ test('shared call reservations survive instance changes and bind one-use actions
   const use=(path,body,session='first',visitor='visitor')=>api()(path,body,session,visitor,Date.now()+900000,new AbortController().signal);
   await assert.rejects(use('live/token',{...body,liveAudioAcknowledged:false}),{code:'EDEN_LIVE_INVALID_REQUEST'});
   const issued=await use('live/token',body);
-  assert(issued.deadline>Date.now()+599000);await assert.rejects(use('live/token',{...body,nonce:nonce()},'second'),{code:'EDEN_LIVE_CALL_ACTIVE'});
+  assert(issued.deadline>Date.now()+299000);await assert.rejects(use('live/token',{...body,nonce:nonce()},'second'),{code:'EDEN_LIVE_CALL_ACTIVE'});
   await use('live/connected',{callId:issued.callId,noticeVersion});
   for(const [index,error]of [new DirectoryLocationError({status:'choose_location',choices:[{id:'private-choice-coordinate-canary'}]}),new DirectoryLocationError({status:'not_found',choices:[]}),new LocationSearchError(503,'LOCATION_SEARCH_UNAVAILABLE','private-provider-canary')].entries()){
     locationError=error;

@@ -12,6 +12,7 @@ function harness(policy=liveCapacity({})){
   const put=(k,v,sec)=>{rows.set(k,{v,until:time+sec*1000});};
   let fail=false,mints=0;
   const store=async([op,...a])=>{
+    if(op==='MGET')return a.map(get);
     if(op==='SET'){if(get(a[0])!==null)return null;put(a[0],a[1],a[3]);return 'OK';}
     if(op==='EVAL'){
       if(a[0]===CONFIRM_LIVE_START){const [l,r,owner,ttl]=a.slice(2),ready='ready:'+owner;
@@ -26,6 +27,7 @@ function harness(policy=liveCapacity({})){
   const op=(path,body,user,session=user)=>handle('live/'+path,{...body,noticeVersion},session,user,time+900000,new AbortController().signal);
   return {op,start:(u,s,extra={})=>op('token',{context,liveAudioAcknowledged:true,nonce:nonce(),...extra},u,s),
     setup:(call,u,s)=>op('connected',{callId:call.callId},u,s),end:(call,u,s)=>op('end',{callId:call.callId},u,s),
+    availability:(u,s)=>op('availability',{},u,s), rows,
     advance:ms=>{time+=ms;},get mints(){return mints;},set fail(v){fail=v;},done(){Date.now=real;}};
 }
 test('24 starts across four testers; fresh sessions and duplicate acknowledgements do not refill or multiply daily permits',async()=>{
@@ -89,5 +91,74 @@ test('invited Preview overrides allow 48 confirmed starts with 12 per browser wh
    await assert.rejects(h.start('invited-0','new-session'),{code:'EDEN_LIVE_TESTER_START_LIMIT'});
    await assert.rejects(h.start('another-invite'),{code:'EDEN_LIVE_TEAM_START_LIMIT'});
    assert.equal(h.mints,48);
+ }finally{h.done();}
+});
+
+test('availability reads retain all counters and leases, report occupied seat expiry, and reopen after five minutes',async()=>{
+ const h=harness({...liveCapacity({}),seats:1});try{
+   assert.deepEqual(await h.availability('a'),{available:true,scope:'application'});
+   assert.equal(h.rows.size,0);assert.equal(h.mints,0);
+   const c=await h.start('a');await h.setup(c,'a');await h.end(c,'a');
+   const before=JSON.stringify([...h.rows]);
+   await assert.rejects(h.availability('b'),e=>e.code==='EDEN_LIVE_CAPACITY'&&e.retryAfterSeconds===300);
+   assert.equal(JSON.stringify([...h.rows]),before);assert.equal(h.mints,1);
+   h.advance(120000);
+   await assert.rejects(h.availability('b'),e=>e.code==='EDEN_LIVE_CAPACITY'&&e.retryAfterSeconds===180);
+   h.advance(181000);
+   assert.deepEqual(await h.availability('b'),{available:true,scope:'application'});
+ }finally{h.done();}
+});
+
+test('availability distinguishes daily starts and credential budget, with exact UTC reset and no consumption',async()=>{
+ const h=harness({...liveCapacity({}),teamStarts:1,testerStarts:1,teamAttempts:2,testerAttempts:2});try{
+   const c=await h.start('a');await h.setup(c,'a');await h.end(c,'a');h.advance(301000);
+   await assert.rejects(h.availability('a'),e=>e.code==='EDEN_LIVE_TESTER_START_LIMIT'&&e.resetAt==='2026-11-11T00:00:00.000Z');
+   await assert.rejects(h.availability('b'),{code:'EDEN_LIVE_TEAM_START_LIMIT'});
+   h.advance(86400000);
+   assert.equal((await h.availability('a')).available,true);
+   h.fail=true;
+   await assert.rejects(h.start('a'),/mint rejected/);await assert.rejects(h.start('a'),/mint rejected/);
+   const before=JSON.stringify([...h.rows]);
+   await assert.rejects(h.availability('a'),{code:'EDEN_LIVE_TESTER_MINT_LIMIT'});
+   await assert.rejects(h.availability('b'),{code:'EDEN_LIVE_PROVIDER_BUDGET'});
+   assert.equal(JSON.stringify([...h.rows]),before);
+ }finally{h.done();}
+});
+
+test('availability preserves pending-start restrictions and rejects arbitrary request fields',async()=>{
+ const h=harness({...liveCapacity({}),teamStarts:1,testerStarts:1});try{
+   await assert.rejects(h.op('availability',{untrusted:'value'},'a'),{code:'EDEN_LIVE_INVALID_REQUEST'});
+   await h.start('a');
+   await assert.rejects(h.availability('b'),e=>e.code==='EDEN_LIVE_CAPACITY'&&e.retryAfterSeconds===90);
+   h.advance(91000);
+   assert.equal((await h.availability('b')).available,true);
+ }finally{h.done();}
+});
+
+test('UTC daily rollover never frees a credential seat whose deadline is in the next day',async()=>{
+ const h=harness({...liveCapacity({}),seats:1});try{
+   h.advance((22*60+58)*60000);
+   const c=await h.start('a');await h.setup(c,'a');await h.end(c,'a');
+   h.advance(180000);
+   await assert.rejects(h.availability('b'),e=>e.code==='EDEN_LIVE_CAPACITY'&&e.retryAfterSeconds===120&&!e.resetAt);
+   await assert.rejects(h.start('b'),{code:'EDEN_LIVE_CAPACITY'});
+   h.advance(121000);
+   assert.equal((await h.availability('b')).available,true);
+   assert.equal(h.mints,1);
+ }finally{h.done();}
+});
+
+test('previous-release ten-minute provider seats keep their full retry deadline after a five-minute rollout',async()=>{
+ const h=harness({...liveCapacity({}),seats:1});try{
+   const call=await h.start('a');await h.setup(call,'a');await h.end(call,'a');
+   const seat=[...h.rows.values()].find(row=>row.v===call.callId+':'+call.deadline);
+   assert(seat);
+   seat.v=call.callId+':'+(call.deadline+300000);seat.until+=300000;
+   await assert.rejects(h.availability('b'),e=>e.code==='EDEN_LIVE_CAPACITY'&&e.retryAfterSeconds===600);
+   await assert.rejects(h.start('b'),e=>e.code==='EDEN_LIVE_CAPACITY'&&e.retryAfterSeconds===600);
+   h.advance(301000);
+   await assert.rejects(h.availability('b'),e=>e.code==='EDEN_LIVE_CAPACITY'&&e.retryAfterSeconds===299);
+   h.advance(300000);
+   assert.equal((await h.availability('b')).available,true);
  }finally{h.done();}
 });

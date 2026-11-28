@@ -8,7 +8,7 @@ import {EDEN_PUBLIC_DESTINATIONS} from './eden-public-pages.ts';
 
 export const EDEN_LIVE_MODEL = 'gemini-3.8-live' as const;
 export const EDEN_LIVE_VOICE = 'Aoede' as const;
-export const EDEN_LIVE_MAX_CALL_SECONDS = 600;
+export const EDEN_LIVE_MAX_CALL_SECONDS = 300;
 export const EDEN_LIVE_INTRODUCTION = "Hi! I'm Eden. I can help you find food, healthcare, and community resources. You can ask me something like, 'Find food support near Harrisburg.' What would you like to explore?";
 export const EDEN_LIVE_INTRODUCTION_PROMPT = `Say exactly this introduction: ${JSON.stringify(EDEN_LIVE_INTRODUCTION)} Do not add anything else and do not call a tool.`;
 // SDK 3 exposes historyConfig on the documented wire setup, but not yet on
@@ -232,7 +232,7 @@ export function validateEdenLiveTokenResponse(value: unknown, now = Date.now()):
   const input=object(value);
   if(!input||Object.keys(input).length!==8||!only(input,['token','model','voiceName','maxCallSeconds','expiresAt','newSessionExpiresAt','callId','config'])||typeof input.token!=='string'||!/^auth_tokens\/[A-Za-z0-9._~+\/=-]{1,8192}$/.test(input.token)||input.model!==EDEN_LIVE_MODEL||input.voiceName!==EDEN_LIVE_VOICE||!Number.isInteger(input.maxCallSeconds)||Number(input.maxCallSeconds)<1||Number(input.maxCallSeconds)>EDEN_LIVE_MAX_CALL_SECONDS||!nonce(input.callId)||typeof input.expiresAt!=='string'||typeof input.newSessionExpiresAt!=='string')return null;
   const expires=Date.parse(input.expiresAt),connect=Date.parse(input.newSessionExpiresAt),config=validateEdenLiveConfig(input.config);
-  if(!config||!Number.isFinite(expires)||expires<=now||expires>now+10*60_000||!Number.isFinite(connect)||connect<=now||connect>now+65_000||connect>expires)return null;
+  if(!config||!Number.isFinite(expires)||expires<=now||expires>now+EDEN_LIVE_MAX_CALL_SECONDS*1000||!Number.isFinite(connect)||connect<=now||connect>now+65_000||connect>expires)return null;
   return{token:input.token,model:EDEN_LIVE_MODEL,voiceName:EDEN_LIVE_VOICE,maxCallSeconds:Number(input.maxCallSeconds),expiresAt:input.expiresAt,newSessionExpiresAt:input.newSessionExpiresAt,callId:input.callId,config};
 }
 

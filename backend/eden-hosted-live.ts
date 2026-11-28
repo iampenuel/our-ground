@@ -16,7 +16,7 @@ const key=(name:string)=>'og:adult:eden:v1:live:'+hash(name);
 const only=(body:Record<string,unknown>,names:string[])=>names.length===Object.keys(body).length&&names.every(name=>Object.hasOwn(body,name));
 
 // Every reservation is conditional in the shared store. A used provider token cannot
-// be revoked, so the two capacity slots last until the credentials actually expire.
+// be revoked, so provider capacity slots last until the credentials actually expire.
 export function createHostedLive(store:Store,agent:Agent,secret:string,issue=issueEdenLiveToken,policy:LiveCapacity|null=liveCapacity({})){
   const get=(name:string)=>store(['GET',key(name)]);
   const reserve=async(name:string,value:string,ttl:number)=>
@@ -52,6 +52,41 @@ export function createHostedLive(store:Store,agent:Agent,secret:string,issue=iss
     async function holds(id:string){
       const raw=await get(holdsKey(id));if(typeof raw!=='string')return null;
       const v=JSON.parse(raw);return Array.isArray(v)&&v.length===3&&typeof v[0]==='string'&&typeof v[1]==='string'&&Number.isSafeInteger(v[2])?v as [string,string,number]:null;
+    }
+    if(path==='live/availability'){
+      if(!only(body,['noticeVersion'])||body.noticeVersion!==EDEN_NOTICE_VERSION)invalid('EDEN_LIVE_INVALID_REQUEST',422);
+      // Read-only, caller-bound snapshot. No token, nonce, daily permit or
+      // provider request is consumed. Token admission remains authoritative.
+      const names=[
+        key('owner:'+binding),...seats.map(key),
+        ...['provider:tester:'+binding+':'+day,'project:'+day].map(scope=>'og:adult:eden:v1:rate:live:'+hash(scope)),
+        ...Array.from({length:policy.testerStarts},(_,i)=>key('start:'+day+':visitor:'+binding+':'+i)),
+        ...Array.from({length:policy.teamStarts},(_,i)=>key('start:'+day+':team:'+i)),
+      ];
+      const values=await store(['MGET',...names]);
+      if(!Array.isArray(values)||values.length!==names.length)invalid('EDEN_LIMITER_UNAVAILABLE',503);
+      const snapshot=values as unknown[],owner=snapshot[0],seatValues=snapshot.slice(1,1+seats.length);
+      const startOffset=3+seats.length,attempts=snapshot.slice(1+seats.length,startOffset);
+      const starts=[snapshot.slice(startOffset,startOffset+policy.testerStarts),snapshot.slice(startOffset+policy.testerStarts)];
+      if(owner!==null&&(typeof owner!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(owner)))invalid('EDEN_LIMITER_UNAVAILABLE',503);
+      for(const [index,values] of starts.entries()){
+        if(values.some(value=>value!==null&&(typeof value!=='string'||!/^(?:ready:)?[A-Za-z0-9_-]{43}$/.test(value))))invalid('EDEN_LIMITER_UNAVAILABLE',503);
+        if(values.every(value=>typeof value==='string'&&value.startsWith('ready:')))
+          throw new EdenLiveError(index===0?'EDEN_LIVE_TESTER_START_LIMIT':'EDEN_LIVE_TEAM_START_LIMIT',429,untilReset,resetAt);
+      }
+      for(const [index,value] of attempts.entries()){
+        if(value!==null&&(!/^\d+$/.test(String(value))||!Number.isSafeInteger(Number(value))))invalid('EDEN_LIMITER_UNAVAILABLE',503);
+        if(Number(value)>= (index===0?policy.testerAttempts:policy.teamAttempts))
+          throw new EdenLiveError(index===0?'EDEN_LIVE_TESTER_MINT_LIMIT':'EDEN_LIVE_PROVIDER_BUDGET',429,untilReset,resetAt);
+      }
+      if(seatValues.some(value=>value!==null&&(typeof value!=='string'||!/^[-\w]{43}:\d{13}$/.test(value))))invalid('EDEN_LIMITER_UNAVAILABLE',503);
+      if(seatValues.every(value=>value!==null)){
+        const wait=Math.min(...seatValues.map(value=>Math.max(0,Math.ceil((Number(String(value).slice(44))-Date.now())/1000))));
+        throw new EdenLiveError('EDEN_LIVE_CAPACITY',429,wait);
+      }
+      if(owner!==null)invalid('EDEN_LIVE_CALL_ACTIVE',409);
+      if(starts.some(values=>values.every(value=>value!==null)))throw new EdenLiveError('EDEN_LIVE_CAPACITY',429,90);
+      return {available:true,scope:'application'};
     }
     const ctx=validateEdenLiveContext(body.context);
     const callKey=(id:string)=>'call:'+session+':'+id;
@@ -98,7 +133,7 @@ export function createHostedLive(store:Store,agent:Agent,secret:string,issue=iss
             if(typeof value==='string'&&/^[-\w]{43}:\d{13}$/.test(value))return Math.max(0,Math.ceil((Number(value.slice(44))-Date.now())/1000));
             return Infinity;
           }));
-          throw new EdenLiveError('EDEN_LIVE_CAPACITY',429,Number.isFinite(wait)?Math.min(wait,EDEN_LIVE_MAX_CALL_SECONDS):undefined);
+          throw new EdenLiveError('EDEN_LIVE_CAPACITY',429,Number.isFinite(wait)?wait:undefined);
         }
         const testerScope='provider:tester:'+binding+':'+day;
         // Check both budgets before incrementing either: repeated requests to

@@ -24,6 +24,25 @@ export class EdenLiveServiceError extends Error {
   category:EdenLiveServiceCategory;status?:number;code:string;retryAfterSeconds?:number;retryAt?:string;resetAt?:string;
   constructor(category:EdenLiveServiceCategory,status?:number,code?:string,retryAfter?:number,timing:EdenLiveRetryTiming={}){super('The call service is unavailable.');if(Number.isSafeInteger(retryAfter)&&Number(retryAfter)>=0&&Number(retryAfter)<=31*86400)this.retryAfterSeconds=retryAfter;this.category=SERVICE_CATEGORIES.includes(category)?category:'application';if(Number.isInteger(status)&&Number(status)>=400&&Number(status)<=599)this.status=status;this.code=typeof code==='string'&&SERVICE_CODES.includes(code)?code:'unknown';this.retryAt=canonicalLiveTimestamp(timing.retryAt);this.resetAt=isEdenLiveDailyLimit(this.code)?canonicalLiveTimestamp(timing.resetAt):undefined;}
 }
+/** The same bounded service metadata drives preflight and in-call failures. */
+export function edenLiveServiceMessage(error:Pick<EdenLiveServiceError,'category'|'code'|'retryAt'|'resetAt'>):string|undefined {
+  const category=error.category;
+  const retryTime=formatEdenLiveRetryTime(error.retryAt);
+  const resetTime=formatEdenLiveRetryTime(error.resetAt);
+  if(error.code==='EDEN_LIVE_CALL_ACTIVE')return 'A voice call is already active. End it before starting another.';
+  else if(error.code==='EDEN_LIVE_CAPACITY')return 'Voice is at its current capacity. '+(retryTime?'You can try again around '+retryTime+'. ':'Please try again shortly. ')+'You can continue by text.';
+  else if(error.code&&isEdenLiveDailyLimit(error.code)){
+    const personal=error.code==='EDEN_LIVE_TESTER_START_LIMIT'||error.code==='EDEN_LIVE_TESTER_MINT_LIMIT';
+    return (personal?"You've reached today's voice allowance. ":"Our Ground has reached today's voice allowance. ")+(resetTime?'You can start another call after '+resetTime+'. ':'Please try again after the daily allowance resets. ')+'You can continue by text.';
+  }
+  else if(error.code==='EDEN_LIVE_START_THROTTLED')return 'Several calls were started close together. '+(retryTime?'Try again after '+retryTime+'.':'Please wait a moment before trying again.');
+  else if(error.code==='EDEN_LIVE_SETUP_EXPIRED')return 'Call setup expired before it could be confirmed. Start a new call here or use text.';
+  else if(category==='rate-limit-or-quota')return 'Google’s voice service reached a rate or usage limit. '+(retryTime?'Try again after '+retryTime+'. ':'Please try again later. ')+'You can continue by text.';
+  else if(category==='overload')return 'Google’s voice service is temporarily busy. Try again later, or use text if available.';
+  else if(error.code==='EDEN_LIVE_PROVIDER_UNAVAILABLE')return 'Google’s voice service is temporarily unavailable. You can try again later or continue by text.';
+  else if(category==='local-limit')return 'Voice calls have reached their current usage limit. Continue with the page controls or text if available.';
+  else if(category==='access'||category==='authentication')return 'Voice access expired or could not be confirmed. Review the current session notice to continue.';
+}
 const captureCounters=()=>({workletFrames:0,signalFrames:0,peakRms:0,encoded:0,dropped:0,sentWithSignal:0,firstFrameMs:-1,lastFrameMs:-1,firstSentMs:-1,lastSentMs:-1,serverStarts:0,serverEnds:0,inputCaptions:0,interimCaptions:0,outputCaptions:0,serverInterruptions:0,suppressedAudio:0});
 type LiveEvent='phase'|'token'|'setup'|'generation-complete'|'turn-complete'|'waiting-for-input'|'playback-start'|'playback-end'|'tool-start'|'tool-complete'|'tool-failed'|'tool-timeout'|'input-state'|'output-state'|'go-away'|'resume-handle'|'recovering'|'closed'|'ended'|'audio';
 type LiveTimelineEvent={elapsedMs:number;connection:number;turn:number;phase:EdenLivePhase;event:LiveEvent};
@@ -169,22 +188,10 @@ export function createEdenLiveSession(options: EdenLiveOptions, injected: Partia
   function fail(message = SAFE_FAILURE, failure: EdenLiveFailure = 'unexpected', next: 'error' | 'permission-required' = 'error') {
     if (!active()) return;
     if(message===SAFE_FAILURE){
-      const category=diagnostic.serviceCategory??diagnostic.providerCategory;
-      const retryTime=formatEdenLiveRetryTime(diagnostic.retryAt);
-      const resetTime=formatEdenLiveRetryTime(diagnostic.resetAt);
-      if(diagnostic.serviceCode==='EDEN_LIVE_CALL_ACTIVE')message='A voice call is already active. End it before starting another.';
-      else if(diagnostic.serviceCode==='EDEN_LIVE_CAPACITY')message='Voice is at its current capacity. '+(retryTime?'You can try again around '+retryTime+'. ':'Please try again shortly. ')+'You can continue by text.';
-      else if(diagnostic.serviceCode&&isEdenLiveDailyLimit(diagnostic.serviceCode)){
-        const personal=diagnostic.serviceCode==='EDEN_LIVE_TESTER_START_LIMIT'||diagnostic.serviceCode==='EDEN_LIVE_TESTER_MINT_LIMIT';
-        message=(personal?"You've reached today's voice allowance. ":"Our Ground has reached today's voice allowance. ")+(resetTime?'You can start another call after '+resetTime+'. ':'Please try again after the daily allowance resets. ')+'You can continue by text.';
-      }
-      else if(diagnostic.serviceCode==='EDEN_LIVE_START_THROTTLED')message='Several calls were started close together. '+(retryTime?'Try again after '+retryTime+'.':'Please wait a moment before trying again.');
-      else if(diagnostic.serviceCode==='EDEN_LIVE_SETUP_EXPIRED')message='Call setup expired before it could be confirmed. Start a new call here or use text.';
-      else if(category==='rate-limit-or-quota')message='Google’s voice service reached a rate or usage limit. '+(retryTime?'Try again after '+retryTime+'. ':'Please try again later. ')+'You can continue by text.';
-      else if(category==='overload')message='Google’s voice service is temporarily busy. Try again later, or use text if available.';
-      else if(diagnostic.serviceCode==='EDEN_LIVE_PROVIDER_UNAVAILABLE')message='Google’s voice service is temporarily unavailable. You can try again later or continue by text.';
-      else if(category==='local-limit')message='Voice calls have reached their current usage limit. Continue with the page controls or text if available.';
-      else if(category==='access'||category==='authentication')message='Voice access expired or could not be confirmed. Review the current session notice to continue.';
+      message=edenLiveServiceMessage({
+        category:diagnostic.serviceCategory??diagnostic.providerCategory,
+        code:diagnostic.serviceCode??'unknown',retryAt:diagnostic.retryAt,resetAt:diagnostic.resetAt
+      })??message;
     }
     if(message===SAFE_FAILURE&&['socket-close','socket-error','socket-setup'].includes(failure))message=diagnostic.setupComplete?'The voice connection closed. You can start a new call here or continue by text.':'The voice connection did not finish setup. You can start a new call here or continue by text.';
     diagnostic.failurePhase=phase;diagnostic.failure = failure; cleanup(); setPhase(next, message);

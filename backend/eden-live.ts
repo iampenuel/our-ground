@@ -4,12 +4,12 @@ import { createHash, randomBytes } from 'node:crypto';
 import { isEdenHostedRuntime } from './eden-provider.ts';
 import { googleRetryAfterSeconds } from './eden-speech-quota.ts';
 import { canonicalLiveTimestamp } from '../shared/eden-live-timing.ts';
-import { buildEdenLiveConfig } from '../shared/eden-live.ts';
+import { EDEN_LIVE_MAX_CALL_SECONDS, buildEdenLiveConfig } from '../shared/eden-live.ts';
 
 // Official free-tier pricing and v1beta token constraints retrieved 2026-11-07.
 // Account availability/unbilled status still requires explicit operator proof.
 export const EDEN_LIVE_MODEL = 'gemini-3.8-live' as const;
-export const EDEN_LIVE_LIMITS = Object.freeze({ maxCallSeconds: 300, connectSeconds: 60, minCallSeconds: 15, mintsPerSession: 3, mintsPerDay: 6, timeoutMs: 12_000, maxRememberedNonces: 100 });
+export const EDEN_LIVE_LIMITS = Object.freeze({ maxCallSeconds: EDEN_LIVE_MAX_CALL_SECONDS, connectSeconds: 60, minCallSeconds: 15, mintsPerSession: 3, mintsPerDay: 6, timeoutMs: 12_000, maxRememberedNonces: 100 });
 export class EdenLiveError extends Error {
   code: string; status: number; retryAfterSeconds?:number;resetAt?:string;
   constructor(code: string, status = 503, retryAfterSeconds?:number,resetAt?:string) { super('The voice call is unavailable. Please try again after the current call limit or continue with text.'); this.code = code; this.status = status; this.retryAfterSeconds=Number.isSafeInteger(retryAfterSeconds)&&retryAfterSeconds!>=0&&retryAfterSeconds!<=31*86400?retryAfterSeconds:undefined;this.resetAt=canonicalLiveTimestamp(resetAt); }

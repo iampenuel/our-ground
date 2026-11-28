@@ -10,6 +10,8 @@ import {protectRecoveryOrigin} from './recovery-origin.mjs';
 import {probeOverlap} from './eden-live-overlap-probe.mjs';
 const origin=new URL(process.env.RECOVERY_BASE).origin,out=process.env.RECOVERY_IMAGES,sha=process.env.RECOVERY_SHA;
 assert(out&&/^[a-f0-9]{40}$/.test(sha));
+const productionCandidate=process.env.EDEN_QA_PRODUCTION_CANDIDATE==='1';
+if(productionCandidate)assert.equal(process.env.EDEN_QA_FREE_TIER_CONFIRMED,'gen-lang-client-0351735652','Verify the exact credential project is unbilled and Free tier before a real request');
 await mkdir(out,{recursive:true});
 const browser=await chromium.launch({channel:'chrome',args:['--autoplay-policy=no-user-gesture-required','--use-fake-device-for-media-stream']});
 const ctx=await browser.newContext({viewport:{width:1280,height:800},recordVideo:{dir:out,size:{width:1280,height:800}},serviceWorkers:'block'});
@@ -171,6 +173,8 @@ async function speak(label,fixture=label){
 }
 try{
  await p.goto(origin);
+ const ageAcknowledgment=p.getByRole('button',{name:"I'm 19 or older",exact:true});
+ if(await ageAcknowledgment.isVisible())await ageAcknowledgment.click();
  // Chrome loads AudioWorklet modules outside Playwright's ordinary page routes.
  // Authenticate only this public first-party asset. Redirects cannot carry the credential.
  const asset=origin+'/audio/eden-live-capture-worklet.js',cdp=await ctx.newCDPSession(p);
@@ -189,6 +193,7 @@ try{
  await p.locator('[data-live-confirm]').waitFor();assert.equal(await p.evaluate(()=>window.qaTracks.length),0);
  // One explicit admission-denied fixture proves retry in the same document.
  // It does not mint a credential, reach Google, or count as a real call.
+ if(!productionCandidate){
  const denied=origin+'/api/v1/eden/hosted/live/token';
  await p.route(denied,route=>route.fulfill({status:409,json:{error:{code:'EDEN_LIVE_CALL_ACTIVE'}}}),{times:1});
  await p.locator('[data-live-confirm]').click();await p.locator('[data-live-details]:visible').waitFor();
@@ -196,6 +201,7 @@ try{
  assert.equal(attempt.service,'EDEN_LIVE_CALL_ACTIVE');assert.equal(attempt.tokenHTTP,409);assert.equal(attempt.microphoneActive,false);
  assert(await p.evaluate(()=>window.qaTracks.length===1&&window.qaTracks[0].readyState==='ended'));
  receipt.deniedRetryFixture={http:409,stage:attempt.failure,stoppedTrack:true,reference:attempt.reference};
+ }
  // Do not spend a real credential if this Chrome process cannot render audio.
  receipt.preflight=await p.evaluate(async()=>{
    const ctx=new AudioContext(),meter=ctx.createAnalyser(),tone=ctx.createOscillator(),gain=ctx.createGain(),quiet=ctx.createGain();
@@ -206,9 +212,9 @@ try{
    }finally{await ctx.close();}
  });
  assert(receipt.preflight.advance>.2&&receipt.preflight.peak>.015,'Chrome output clock unavailable; stopped before mint');
- await p.locator('[data-live-start]').click();await p.locator('[data-live-confirm]').waitFor();
+ if(!productionCandidate)await p.locator('[data-live-start]').click();await p.locator('[data-live-confirm]').waitFor();
  activeStep='introduction';await p.locator('[data-live-confirm]').click();
- await p.waitForFunction(()=>window.qaOutput&&window.qaDest&&window.qaTracks.length===2&&window.qaTracks.at(-1).readyState==='live',null,{timeout:18000});audioStartAt=await p.evaluate(()=>performance.now());await p.evaluate(()=>window.qaRecord());
+ await p.waitForFunction(expected=>window.qaOutput&&window.qaDest&&window.qaTracks.length===expected&&window.qaTracks.at(-1).readyState==='live',productionCandidate?1:2,{timeout:18000});audioStartAt=await p.evaluate(()=>performance.now());await p.evaluate(()=>window.qaRecord());
  const interrupt=process.env.EDEN_QA_INTERRUPT==='1';
  await waitListening();
  assert(receipt.setupComplete&&receipt.audioOutputChunks>0);
