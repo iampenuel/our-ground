@@ -188,7 +188,7 @@ try{
  assert.equal(await p.evaluate(async()=>(await(await fetch('/ourground-build-evidence.json')).json()).source_commit),sha);
  await p.locator('.eden-launch').click();await p.locator('[data-live-start]').click();
  if(await p.locator('.eden-consent').isVisible()){
-   for(const box of await p.locator('.eden-consent input:visible').all())await box.check();await p.locator('[data-continue]').click();
+   for(const selector of ['[data-adult]','[data-hosted-consent]']){const box=p.locator('.eden-consent '+selector);if(await box.isVisible())await box.check();}await p.locator('[data-continue]').click();
  }
  await p.locator('[data-live-confirm]').waitFor();assert.equal(await p.evaluate(()=>window.qaTracks.length),0);
  // One explicit admission-denied fixture proves retry in the same document.
@@ -280,7 +280,7 @@ try{
  receipt.graphPeakByStep=await p.evaluate(()=>window.qaStepPeak);
  for(const step of ['introduction',...Object.keys(receipt.observations)])assert(receipt.graphPeakByStep[step]>.001&&receipt.providerByStep[step].outputPeak>.002&&receipt.providerByStep[step].outputSamples>=1200,'No measured speech playback: '+step);
  receipt.status='PASS';
-}catch(e){process.exitCode=1;receipt.failedAt=activeStep;receipt.failure=String(e.message).split('\n')[0].slice(0,240);receipt.ui=await p.locator('[data-live-state]').innerText().catch(()=>'');}
+}catch(e){process.exitCode=1;receipt.failedAt=activeStep;receipt.failure=String(e.message).split('\n')[0].slice(0,240);receipt.ui=await p.locator('#eden-assistant').innerText().catch(()=>'');}
 finally{
  if(process.env.EDEN_QA_TEAM_OVERLAP==='1'){receipt.teamOverlap=await overlap??{status:'BLOCKED',stage:'primary-setup'};
    if(receipt.teamOverlap.status!=='PASS')process.exitCode=1;}

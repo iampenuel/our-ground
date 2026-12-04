@@ -22,6 +22,10 @@ test('real PostgreSQL personal authorization, visibility, minimization, closure 
   await call(alice,'personal.save',{kind:'resource',id:service});
   await call(alice,'personal.save',{kind:'resource',id:service});
   assert.equal((await call(alice,'personal.get')).saved.length,1);
+  await call(alice,'personal.save',{kind:'organization',id:org});
+  const savedOrg=(await call(alice,'personal.get')).saved.find(item=>item.kind==='organization');
+  assert.equal(savedOrg.id,org);assert.equal(savedOrg.available,true);assert.equal(savedOrg.href,'/resources/'+service);
+  await call(alice,'personal.remove',{kind:'organization',id:org});
   assert.equal((await call(bob,'personal.get')).saved.length,0);
   await call(bob,'personal.remove',{kind:'resource',id:service});
   assert.equal((await call(alice,'personal.get')).saved.length,1);

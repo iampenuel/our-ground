@@ -39,7 +39,7 @@ export function mountGivingDiscovery(root: HTMLElement): () => void {
           <label>Distance <select name="radius"><option value="5">5 miles</option><option value="10" selected>10 miles</option><option value="25">25 miles</option><option value="50">50 miles</option></select></label>
           <button class="og-button og-button--dark" type="submit" id="givingSubmit">Find opportunities</button>
         </form>
-        ${personal ? '<button class="giving-preferences" type="button" data-preferences>Use my saved giving preferences</button><p class="giving-note">Optional preferences stay within Our Ground. Check the filters before searching.</p>' : ''}
+        ${personal ? '<button class="giving-preferences og-button og-button--paper" type="button" data-preferences>Use my saved giving preferences</button><p class="giving-note">Optional preferences stay within Our Ground. Check the filters before searching.</p>' : ''}
         <p class="giving-note">Distances are straight-line estimates from the selected city or ZIP center. Results are ordered by distance, expiration date, then stable ID. Without a location, all active needs are ordered by expiration.</p>
         <p class="giving-note">Try asking Eden: “Find food opportunities near Harrisburg.” Your filters also work without AI.</p><p data-status role="status" aria-live="polite"></p><div data-detail></div><div data-results></div><nav data-pages aria-label="Opportunity results pages"></nav></section>`;
       const form = root.querySelector<HTMLFormElement>('form[data-search]')!;
@@ -117,7 +117,7 @@ export function mountGivingDiscovery(root: HTMLElement): () => void {
         <h3 class="og-display">${esc(item.title)}</h3><p>${esc(item.organization_name)} · ${esc(item.city)}, ${esc(item.state)}</p><p>${esc(item.description)}</p>
         <ul class="giving-reasons">${item.match_reasons.map(reason => `<li>${esc(reason)}</li>`).join('')}</ul><p>Accepting contributions until ${esc(date(item.expires_at))}.</p>
         <button class="og-button og-button--paper" type="button" data-opportunity="${esc(item.id)}">View contribution instructions</button></article>`).join('');
-      root.querySelector('[data-pages]')!.innerHTML = `${page > 1 ? `<button type="button" data-page="${page - 1}">Previous page</button>` : ''}${page * 20 < result.total ? `<button type="button" data-page="${page + 1}">Next page</button>` : ''}`;
+      root.querySelector('[data-pages]')!.innerHTML = `${page > 1 ? `<button class="og-button og-button--paper" type="button" data-page="${page - 1}">Previous page</button>` : ''}${page * 20 < result.total ? `<button class="og-button og-button--paper" type="button" data-page="${page + 1}">Next page</button>` : ''}`;
     } catch (error) { if (current(n)) statusText(error instanceof Error ? error.message : 'Could not load community needs. Please try again.'); }
   }
   async function detail(id: string, signal?: AbortSignal) {
@@ -128,16 +128,16 @@ export function mountGivingDiscovery(root: HTMLElement): () => void {
       const item = await apiRequest<Opportunity>('opportunities/' + encodeURIComponent(id), { signal: signal ? AbortSignal.any([signal,controller.signal]) : controller.signal });
       if (!current(n) || signal?.aborted) return;
       history.replaceState(null, '', '/give?opportunity=' + encodeURIComponent(id));
-      target.innerHTML = `<section class="giving-detail" aria-labelledby="opportunity-title"><button type="button" data-close-detail>Close opportunity</button>
+      target.innerHTML = `<section class="giving-detail" aria-labelledby="opportunity-title"><button class="og-button og-button--paper" type="button" data-close-detail>Close opportunity</button>
         <h3 class="og-display" id="opportunity-title" tabindex="-1">${esc(item.title)}</h3><p>${esc(item.organization_name)} · ${esc(item.city)}, ${esc(item.state)}</p><p>${esc(item.description)}</p>
         <h4>How to contribute</h4><p>${esc(item.instructions)}</p><p><strong>Requirements:</strong> ${esc(item.requirements || 'No additional requirements listed. Confirm with the organization.')}</p>
         <p><strong>Restrictions:</strong> ${esc(item.restrictions || 'No additional restrictions listed. Confirm before contributing.')}</p>
         <p>Ends ${esc(date(item.expires_at))}. Reviewed ${esc(date(item.reviewed_at))}. Review confirms publication approval; it is not a guarantee of need, acceptance, or tax treatment.</p>
         ${item.contribution_url ? `<a class="og-button og-button--dark" href="${esc(item.contribution_url)}" rel="external noopener noreferrer">Continue to the organization's official site</a><p>You will leave Our Ground. Verify the destination and contribution details before proceeding.</p>` : ''}
         <a class="og-text-link" href="/resources/${esc(item.service_id)}">View the public listing and source</a>
-        ${personal ? `<button type="button" data-save-kind="opportunity" data-save-id="${esc(item.id)}" data-save-destination="/give?opportunity=${esc(item.id)}">Save opportunity</button>` : ''}
+        ${personal ? `<button class="og-button og-button--paper" type="button" data-save-kind="opportunity" data-save-id="${esc(item.id)}" data-save-destination="/give?opportunity=${esc(item.id)}">Save opportunity</button>` : ''}
         <details><summary>Report an issue with this opportunity</summary><form data-report><label>Reason <select name="reason"><option value="outdated">Outdated need</option><option value="unsafe_link">Unsafe contribution link</option><option value="misleading">Misleading information</option><option value="other">Another issue</option></select></label>
-        <label>Public information to review <textarea name="description" maxlength="500" rows="3"></textarea></label><p>Please do not include private or sensitive information.</p><button type="submit">Send report</button><p role="status" data-report-status></p></form></details></section>`;
+        <label>Public information to review <textarea name="description" maxlength="500" rows="3"></textarea></label><p>Please do not include private or sensitive information.</p><button class="og-button og-button--dark" type="submit">Send report</button><p role="status" data-report-status></p></form></details></section>`;
       target.querySelector<HTMLElement>('h3')!.focus();
       target.querySelector<HTMLFormElement>('form')!.addEventListener('submit', async event => {
         event.preventDefault(); const form = event.currentTarget as HTMLFormElement;

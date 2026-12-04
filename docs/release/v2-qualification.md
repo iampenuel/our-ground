@@ -1,53 +1,87 @@
 # V2 qualification — December 4, 2026
 
-Status: integrated candidate under qualification; no production cutover authorized or performed.
+**Decision: qualified for protected owner/pilot review; hold public cutover.** Production has not changed. Physical iPhone/assistive-technology acceptance, actual organization onboarding, review staffing and provider eligibility for the intended pilot remain release gates. This is a working integrated candidate, not evidence of broad operational readiness.
 
-## Verified baseline and external development
+## Candidate and source
 
-Production remains anchored to deployment `dpl_2zvCzJnyvAV5wqs5LvQGXk2pG86y`; remote main was rechecked at `ef238f5428927d036d543d41dcb6900809146391`. The V2 branch is `codex/our-ground-v2-candidate-20261203`.
+- Branch: `codex/our-ground-v2-candidate-20261203`; [draft PR #14](https://github.com/iampenuel/our-ground/pull/14).
+- Protected reviewer URL: https://ourground-staging-git-eden10-penuels-projects-aa802b06.vercel.app. It requires Vercel authentication and the application's age confirmation.
+- Real Gemini text/Live acceptance ran on source `b57066a4384758d0a52abf2e7f90c0ff85e9a901`. Subsequent changes bound saved-reference database reads, align button styling, improve the test harness and update this handoff; they do not change provider execution logic.
+- The final deployed SHA is recorded by `/ourground-build-evidence.json`, final PR checks and the external `evidence/v2-final-release.json` receipt. Use that receipt for the exact final deployment ID and immutable URL.
+- Production remains deployment `dpl_2zvCzJnyvAV5wqs5LvQGXk2pG86y`; main remains `ef238f5428927d036d543d41dcb6900809146391`. No merge, public domain assignment or production migration occurred.
 
-Development uses `/Volumes/Penuel Back/OurGround-Work/v2-candidate-20261203/source`. The drive was mounted, writable and had approximately 1.8 TB free. Existing internal files and the separate external V2 draft were preserved. Dependencies, npm/tool cache, build outputs, PostgreSQL/PostGIS data, browser profiles, screenshots and temporary files are on the external drive. The local cluster is loopback-only on port 55484; test databases have isolated `ourground_v2_*`/`ourground_7b_security_v2_*` names. Use `scripts/external-dev.sh` for subsequent commands.
+## Implemented milestones
 
-## Evidence recorded so far
+| Milestone | Delivered behavior |
+| --- | --- |
+| A — accounts | Google PKCE sign-in, universal navigation, optional multiple interests/skip, private preferences, saved resources/organizations/needs, export, application closure and documented operator identity deletion. Focused decisions use native dialogs with opaque content and frosted background. |
+| B — organizations | Existing scoped access claims, independent claim review, assigned-location workspaces, listing revision history, revocation and suspension. Ordinary accounts and preferences grant no authority. |
+| C — needs | Four contribution types, private drafts, independent current-version review, official-host contribution links, expiry, withdrawal, private reports and immutable history. |
+| D — discovery/Eden | Guest filters, deterministic distance/expiry ordering, optional private preference prefill, honest empty results and official alternatives. Bounded text and Live giving actions reconcile actual database outcomes. |
+| E — mobile/notices | Approved existing icons, standalone manifest, optional Home Screen instructions, safe areas, offline notice and opt-in generic in-app review notices. No service worker or private offline cache. |
+| F — qualification | Local and hosted functional/security checks, real OAuth and Gemini acceptance, accessibility checks, dependency patch, protected preview, CI and release/rollback guidance. |
 
-Evidence lives in the sibling `../evidence/` directory, outside Git. Only synthetic data is used in database/browser mutation tests; provider fixture results are not real Google/Gemini acceptance.
+## External workspace check
 
-- Full unit suite after the security patch and final release gates: 846 passed, one existing skip, zero failures.
-- Frontend/backend typechecks, production build and build secret scan passed. Build secret scan covered 1,191 files.
-- Clean additive migrations 001–022 (without demo seed), local PostgreSQL backup/restore, seven new real database tests and 57 existing organization/API/security/retention tests passed. Existing V1 organization behavior was exercised against restored V2 schema.
-- Real Chromium with fixture Auth responses exercised PKCE, callback scrubbing, refresh, preferences, save/remove, organization request, administrator denial, cross-tab identity changes, logout and replay rejection. Optional onboarding skip persisted; modal Escape restored focus; account reflow passed at 200% CSS zoom. Physical browser zoom and screen-reader acceptance remain separate checks.
-- Real Chromium giving tests used synthetic API records and the actual Eden action adapter: honest empty state, manual filters, detail/report, current result selection, withdrawn-result failure, navigation cleanup, no manual provider request and no service worker. Screenshots cover phone, tablet and desktop widths.
-- The original production homepage, age confirmation, guest directory/map/details, official giving pathways, organization entry, Google provider entry, Privacy/Terms, Eden controls and responsive layouts were inspected without a baseline Gemini request. A Google provider entry page is not proof of a completed login.
-- One high-severity transitive `ws` advisory was found and patched from 8.22.1 to 8.23.1; npm audit then reported zero vulnerabilities. [Upstream advisory](https://github.com/advisories/GHSA-37g9-w4hg-h9qr).
+Development is at `/Volumes/Penuel Back/OurGround-Work/v2-candidate-20261203/source`. The drive was mounted, writable and had about 1.8 TB available. Internal files and other external project directories were preserved. Dependencies, package/tool caches, builds, local PostgreSQL/PostGIS, browser profiles/video/screenshots and temporary files are external. Use `scripts/external-dev.sh`; Node 24.22.1 is selected. Local PostgreSQL is loopback-only on port 55484. No personal files were deleted or drive formatted.
 
-## Infrastructure and $0 constraint
+## Test evidence: real versus fixture
 
-Authenticated checks confirmed Vercel Hobby; Supabase Free; Our Ground–EDEN Gemini Free tier. Supabase organization usage showed 0.01/5 GB egress, 127/500 MB database, 4/50,000 monthly active users and 0/1 GB storage. Staging's database measured about 124 MB. These are observed snapshots, not future capacity guarantees.
+Evidence is in the workspace's `evidence/` directory beside `source/`, outside Git. Private backups and secret environment files are not release artifacts.
 
-The owner explicitly authorized resuming only `ourground-staging` on Free. It resumed without a paid upgrade or another project change. Existing stage ref is `hrmocmvdmshoghclxyjs`; production ref `amcqkonluwavilekgjww` was not migrated. A private 12.6 MB staging application-schema backup was saved before migration. The first staging preflight disconnected and rolled back; the batched retry committed only 021/022 and preserved existing records. No organization membership was added.
+- **Offline code:** 848 unit tests passed, one existing skip, no failures. Frontend/backend typechecks, production build, repository/staged/build secret scans and dependency audit passed. The build scan covered 1,194 files before the final documentation additions. A transitive `ws` advisory was patched to 8.23.1; audit reported zero vulnerabilities. [Advisory](https://github.com/advisories/GHSA-37g9-w4hg-h9qr).
+- **Real local PostgreSQL:** clean additive schema replay, backup/restore, seven V2 tests and 57 existing organization/API/security/retention tests passed. The 57 original tests also passed against the restored V2 database after migration 023. Synthetic mutations were isolated locally and rolled back.
+- **Fixture provider/browser:** real Chromium and Supabase SDK with synthetic HTTP responses verified PKCE/state/callback scrubbing, refresh, optional onboarding, multiple preferences, inline save/remove, anonymous save → OAuth → original resource → one save, session/account switching, logout/replay denial, pending claims without authority and administrator denial. Giving fixtures used the actual action adapter for current/withdrawn results, detail/report, manual privacy and navigation cleanup. Account/giving axe WCAG checks found zero violations; layouts include 390/768/1280–1440px. CSS zoom is not physical-device or native-browser-zoom acceptance.
+- **Existing browser regressions:** homepage/navigation, age decisions across seven sizes and no-JavaScript behavior, manual location/search/map/details, Eden shell/conversation/cursor, capacity behavior and organization entry passed their relevant regression checks.
+- **Real hosted HTTP/data:** authentication protection, signed age boundary, private API 401/no-store, exact Auth CSP, manifest/icons and all 54 JavaScript assets' real SHA-256 bytes and MIME passed. Staging's actual food/Harrisburg query returned zero eligible opportunities. No service worker was registered. See `v2-hosted-check.json`.
+- **Real Google account:** existing owner identity completed Google → staging Supabase → exact callback; optional Not now persisted. A real directory resource and its organization were saved, shown in My Account, removed, and logout cleared private content. No privileged role, claim, published need or fictional remote record was created. Real account deletion was not performed; closure/privacy boundaries were tested in the disposable database.
+- **Real Gemini text:** one successful hosted `gemini-3.5-flash-lite` giving turn returned HTTP 200 for plan/result and accurately explained zero published matches. Only public synthetic criteria were supplied. See `v2-genuine-giving-text.json`.
+- **Real Gemini Live:** one successful `gemini-3.8-live`/Aoede call supplied locally generated public speech through the browser audio pipeline. Introduction, identity, healthcare search (six real records), first listing inspection and food giving (zero published needs) passed. Server action authorization/outcome verification preceded speech; PCM output and browser playback were measured. Mute/unmute and End Call passed; end HTTP 200, socket closed and microphone tracks ended. See `v2-live-consent-corrected/live.json`, `call-audio.webm` and `call-screen.webm`. This is synthetic audio through a real provider, not a physical microphone/iPhone test. A separately labeled admission-denial fixture used no provider credential. Initial harness attempts stopped before provider connection.
 
-Production Live limits were rechecked: 24 sitewide starts/day, four/browser, 32 credential attempts/day, six/browser, two slots. Gemini 3.8 Live, Aoede and five-minute call policy remain unchanged. AI Studio showed Free-tier model limits; no billing, credits, paid fallback or quota increase was enabled. Provider eligibility for a wider institutional/commercial service remains an owner release gate. [Vercel Hobby terms](https://vercel.com/docs/plans/hobby) and [Gemini terms](https://ai.google.dev/gemini-api/terms) must be applied to the actual pilot use, not inferred from free account labels.
+Hosted qualification found and repaired missing PUT export, Vercel rewrite-query validation, absent inline saving, a masked secret-export placeholder, extra model fields (rejected safely), and an expensive saved-organization link query. Migration 023 uses a bounded correlated lookup through the same visibility views. The real two-reference lookup completed in 872 ms in the recorded probe; account UI then loaded and save/remove/logout passed. No action validation or privacy boundary was relaxed.
 
-## Candidate and release gates
+## Database migration check
 
-The existing staging Vercel project is protected with `all_except_custom_domains`. The external checkout is linked only to `ourground-staging`, never production. The draft PR is https://github.com/iampenuel/our-ground/pull/14. The first prebuilt upload is `dpl_A8TSXB14CNm8PHxr5qGXRDJ5Pa3Q`, with Vercel authentication verified in project metadata. The stable reviewer origin reuses `https://ourground-staging-git-eden10-penuels-projects-aa802b06.vercel.app`, already authorized by staging Google OAuth and mapping configuration. Its prior deployment is `dpl_B4StNFc6YvNF1bkR6n6CK8gfDrLM` (staging rollback target). The origin is permitted only for this staging project in Preview; production remains excluded. Final deployment, commit and CI results follow hosted qualification. Exact OAuth origin and Auth CSP must match the candidate. No public alias, main branch protection or production configuration is changed by candidate preparation.
+021 adds private personal records and closure controls. 022 adds reviewed opportunities and their public projection. 023 replaces only `personal_request` with bounded saved-reference lookup while preserving its actor/session checks, fixed search path and grants. Previously applied migration files were not edited. Historical hashes were verified before staging commit.
 
-Remaining acceptance must explicitly distinguish fixture tests from real OAuth/Gemini calls. Complete hosted asset bytes/MIME/CSP checks, denial cases, actual callback/session and a bounded synthetic Gemini text/voice exercise. Owner physical-device checks and review staffing remain required. Do not label the candidate ready for broad organization participation before those gates pass.
+Only existing Free staging `hrmocmvdmshoghclxyjs` received 021–023. Application-schema backups before V2 and before 023 are private external files (about 12.6 MB each). Final staging verification found no schema problems and confirmed the restricted runtime role. Production `amcqkonluwavilekgjww` was not migrated. Code rollback does not undo these additive database changes.
 
-## Physical iPhone and assistive-technology checklist
+## Zero-cost infrastructure check
 
-Use the final protected candidate on an actual iPhone in Safari. Confirm approved icon and Add to Home Screen; standalone launch and age confirmation; notched safe areas and menu; Google callback, refresh, account switch and logout; guest directory/map; giving filters/detail/save; Eden microphone permission, one synthetic nonsensitive request, End Call cleanup; background/return; offline notice and recovery. Confirm no private state after logout or expired age session. Exercise VoiceOver reading/focus, native 200% browser zoom and reduced motion/transparency. Record device/OS/browser and actual outcomes. Desktop emulation does not satisfy this checklist.
+Authenticated dashboards confirmed Vercel Hobby, Supabase Free and the existing Our Ground–EDEN Gemini Free project (`gen-lang-client-0351735652`). Staging resumed only after explicit Free-only authorization, without changing another project. The existing nonproduction Gemini key was reused only for the candidate Preview branch after explicit approval. Sensitive exports contain placeholders and must never be copied as usable credentials; the corrected transfer used the existing nonproduction key privately. No paid upgrade, credit purchase, new production project or provider quota increase occurred.
 
-## Release and rollback
+Observed usage: Supabase 0.01/5 GB egress, 127/500 MB database, 4/50,000 MAU, 0/1 GB storage; staging about 124 MB. Vercel snapshot: 0.0214/4 CPU hours, 3,639/1,000,000 CDN requests, 3,396/1,000,000 function invocations, 0.0494/100 GB transfer and 0.124/360 GB-hours memory. These snapshots are not future capacity guarantees.
 
-1. Recheck production alias/deployment, remote main, required CI and the approved candidate SHA. Keep the current production deployment as the rollback target. Obtain one explicit final release decision after the evidence is complete.
-2. Back up production application schemas through the authorized owner path. Verify all historical migration hashes and perform additive 021/022 in a controlled window only after the release decision. V1 remains compatible with these additions. Do not copy local fixtures or staging Auth users.
-3. Review exact production Auth origins, generated CSP, age policy, runtime role, provider eligibility/caps and the deliberate production release-policy change. Build a protected unaliased production-configured candidate using the existing prebuilt/skip-domain workflow. Verify actual JavaScript and icon bytes/MIME before public domain assignment.
-4. Promote only the approved production candidate with owner authorization. Verify age, guest discovery, real OAuth, private denial and visibility withdrawal immediately.
-5. If a code regression occurs, restore the recorded V1 deployment alias. A code rollback does not undo the additive database migrations: disable V2 flags, preserve tables/audit data, and use the verified V1 compatibility path. Do not drop tables to roll back code. For database corruption, stop writes and have the owner restore the scoped backup only after reconciling post-backup records and required evidence. Restore provider/OAuth settings separately if they changed.
+Production Live remains 24 starts/day sitewide, four/browser, 32 attempts/day sitewide, six/browser, two slots and five-minute Aoede/Gemini 3.8 Live calls. Candidate inherited 24/6 starts and 32/8 attempts, below the older staging branch's 48/12 and 60/16; no setting increased. No paid fallback exists.
 
-## Walkthrough
+Geoapify mapping worked on the established reviewer origin, but its dashboard was signed out: **the actual account plan/remaining credits were not reverified**. Existing keys/configuration were preserved. Confirm this before the pilot. Apply [Vercel Hobby eligibility](https://vercel.com/docs/plans/hobby), [Gemini terms](https://ai.google.dev/gemini-api/terms), [Gemini limits](https://ai.google.dev/gemini-api/docs/rate-limits) and [Supabase plan limits](https://supabase.com/pricing) to the intended institutional use; a Free label alone does not establish eligibility for every future use.
 
-A resident accepts the age requirement and uses Find Support and the map without an account. A donor browses Give Support, chooses type/community/distance, opens a real reviewed need and optionally signs in to save it. A representative signs in with the same personal identity, requests scoped listing access, then creates a private need after approval. A different administrator verifies evidence and the exact link, publishes the current version or rejects it, and handles reports. An iPhone visitor uses the optional footer installation explanation and Safari's Home Screen action; current online access remains required.
+## Security, privacy and limitations
 
-Deferred: external Web Push, third-party fundraising-platform destinations, AI narration of organization-submitted prose, native apps and SMS/telephone integrations. These are not silently simulated.
+Private preferences, saved history, identity, claims/review notes and organization-submitted prose are excluded from Gemini inputs. Public giving outcomes use bounded criteria/counts/distances/dates. Live streams consented audio directly to Google; sensitive speech cannot be redacted before transmission. Eden is absent from private account/staff/admin workspaces. Publication still requires current independent approval, active scoped authority, nonsynthetic records, unexpired dates and all source/location/organization visibility checks. Withdrawal or suspension defeats old bookmarks and AI result IDs.
+
+Account closure immediately removes personal data and access; an owner completes matching Supabase identity deletion and reviewed retention obligations. In-app notices are generic, opt-in, bounded and removable. No donation/payment processing or tax-deductibility claim exists.
+
+Deferred: external Web Push (reliable delivery/subscription operations not qualified), third-party fundraising destinations, AI narration of submitted prose, native apps and SMS/telephone integrations. Core account/discovery flows work without these. Real organization/admin review journeys remain locally qualified until legitimate participants and independent reviewers are appointed; no organization was contacted or enrolled.
+
+## One consolidated physical-device checklist
+
+On an actual iPhone in Safari: verify approved icon and Add to Home Screen; standalone launch/age confirmation; safe areas/menu; Google callback, refresh, account switch/logout; guest directory/map; giving filters/detail/save; microphone permission and one nonsensitive Eden request; End Call cleanup; background/return; offline notice/recovery; no stale private data after logout/age expiry. Exercise VoiceOver reading/focus, native 200% zoom and reduced motion/transparency. Record device/OS/browser and outcomes. Desktop emulation does not satisfy these checks.
+
+## Pilot and production decision
+
+Start with three to five legitimate organizations only after naming a primary reviewer, independent backup, directory steward and actual report/deletion contact. Verify authority through official channels and review each current need/link/version independently. Never self-approve an organization submission. Use the [operator guide](v2-operator-guide.md) for intake, withdrawal, incidents and retention.
+
+1. Keep production unchanged while the owner reviews this candidate and completes the remaining gates. Obtain one explicit final public-release decision.
+2. Recheck approved source/CI, production alias, main, eligibility and limits. Back up production application schemas; apply additive 021–023 only in that approved window. Do not copy fixtures or staging Auth users.
+3. Review the deliberate production release-policy change, exact OAuth origins, generated CSP, age policy and restricted runtime role. Build a protected unaliased production-configured candidate using the existing prebuilt/skip-domain workflow. Verify actual asset bytes/MIME and authorization before assigning a public domain.
+4. Promote only the approved artifact; immediately verify age, guest discovery, OAuth, private denial and publication withdrawal.
+5. For a code regression, restore V1 deployment `dpl_2zvCzJnyvAV5wqs5LvQGXk2pG86y`, disable V2 flags and preserve additive tables/audit data. Do not drop tables to roll back code. A database-corruption recovery requires stopping writes and owner-led backup restoration after reconciling newer records. OAuth/provider settings are a separate recovery step. The pre-V2 staging alias target is `dpl_B4StNFc6YvNF1bkR6n6CK8gfDrLM`.
+
+## Five short walkthroughs
+
+1. **Resident:** confirm age → Find Support → community/category/distance → map or listing → confirm availability directly with the provider; no account required.
+2. **Donor:** Give Support → contribution filters → current reviewed instructions; optionally Google sign-in, skip or select interests, save a useful reference and revisit My Account. Zero results lead to honest alternatives.
+3. **Representative:** personal sign-in → scoped organization access request → independent verification → assigned workspace → private draft → submit for review.
+4. **Administrator:** inspect the claim/need's official evidence, exact link and current version → independently approve or reject → handle reports/withdrawals; organization members cannot approve their own needs.
+5. **iPhone visitor:** footer installation explanation → Safari Share → Add to Home Screen → launch the approved icon; online access and existing age/auth boundaries remain required.
