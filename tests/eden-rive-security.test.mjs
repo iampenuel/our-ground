@@ -90,7 +90,7 @@ test('private no-store and no-referrer headers still resist both explicit writeH
 test('deployed documents permit same-origin microphone input and blob playback without a Google browser connection',()=>{
   const base=JSON.parse(fs.readFileSync(new URL('../vercel.json',import.meta.url),'utf8'));
   assert.deepEqual(vercelSecurityConfigProblems(base),[]);
-  const sources=['/(.*)','/account','/account/:path*','/staff/:path*','/auth/:path*','/api/:path*'];
+  const sources=['/(.*)','/account','/account/:path*','/staff/:path*','/auth/:path*','/api/:path*','/manifest.webmanifest'];
   for(const auth of [undefined,'https://exampleproject.supabase.co']){
     const config=renderVercelSecurityConfig(base,auth);
     assert.deepEqual(config.headers.map(rule=>rule.source),sources);assert.equal(config.git.deploymentEnabled,false);

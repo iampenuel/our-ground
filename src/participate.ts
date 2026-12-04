@@ -1,4 +1,5 @@
 import './landing.css';
+import { mountGivingDiscovery } from './giving-discovery';
 import { arrow, element } from './ui';
 import { footer, header } from './navigation';
 import { photograph, initializePhotographs } from './photography';
@@ -34,6 +35,7 @@ function givePage() {
         <div class="og-entry-actions"><a class="og-button og-button--dark" href="#ways-to-give">Explore ways to give ${arrow}</a></div>
       </div><figure class="og-editorial-photo">${photograph('community-health-outreach-editorial', '', true)}</figure>
     </section>
+    <div id="giving-discovery"></div>
     <section class="og-giving" aria-labelledby="ways-to-give">
       <h2 class="og-display" id="ways-to-give" tabindex="-1">Choose how to give.</h2>
       <p>These links open Feeding America’s official site. Our Ground does not handle payments or volunteer registrations.</p>
@@ -49,7 +51,7 @@ function organizationPage() {
       <div><p class="og-eyebrow">For organizations</p>
         <h1 class="og-display" id="entry-title">Care for your<br>public listing.</h1>
         <p class="og-entry-lead">Help residents find your services and know what to expect. Sign in to see your assigned listings, propose changes, or check an access request.</p>
-        <div class="og-entry-actions"><a class="og-button og-button--dark" href="/account#accessTitle">Organization sign in ${arrow}</a>
+        <div class="og-entry-actions"><a class="og-button og-button--dark" href="/account?intent=request#accessTitle">Organization sign in ${arrow}</a>
           <a class="og-button og-button--paper" href="#organization-access">Request access ${arrow}</a></div>
       </div><figure class="og-editorial-photo">${photograph('community-resource-exterior-editorial', '', true)}</figure>
     </section>
@@ -70,5 +72,6 @@ export function mountParticipationPage(root: HTMLElement = element('#app')) {
   root.innerHTML = `<div class="og-entry">${header(organizations ? 'organizations' : 'give')}
     <main class="og-container og-entry-main" id="main" tabindex="-1">${organizations ? organizationPage() : givePage()}</main>${footer()}</div>`;
   initializePhotographs();
-  setPublicPageDisposer(() => {});
+  const dispose = organizations ? () => {} : mountGivingDiscovery(root.querySelector('#giving-discovery')!);
+  setPublicPageDisposer(dispose);
 }

@@ -1,3 +1,4 @@
+import { validateEdenGivingContext, reduceGivingRequest, type EdenGivingContext } from './eden-giving.ts';
 import { EDEN_CITIES, edenCityQuery, normalizeEdenCityId, validateEdenCityId, EDEN_MAX_COMMAND_LENGTH, EDEN_NOTICE_VERSION, interpretEdenCommand, validateEdenAction, validateEdenPageContext } from './eden-assistant.ts';
 import type { EdenAction, EdenCategory, EdenCityId, EdenPageContext, EdenRadius } from './eden-assistant.ts';
 import {stateCode,parseLocationQuery} from './us-location.ts';
@@ -10,17 +11,19 @@ export const EDEN_AGENT_RESOURCE_IDS = ['11111111-1111-4111-8111-111111111111', 
 // Imported service IDs are stable UUIDv5 values minted by the reviewed importers.
 export type EdenAgentResourceId = string;
 export const isImportedResourceId = (value: unknown): value is string => typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(value);
-export type EdenAgentContext = EdenPageContext & { directory?: 'public'; heading?:string; filtered?:true; view?:'list'|'map'; mappedCount?:number; cityId?: EdenCityId; resourceIds: EdenAgentResourceId[]; selectedIndex?:number; searchState?:'idle'|'loading'|'ready'|'error';mapState?:'not-shown'|'loading'|'ready'|'unavailable' };
+export type EdenAgentContext = EdenPageContext & { giving?:EdenGivingContext; directory?: 'public'; heading?:string; filtered?:true; view?:'list'|'map'; mappedCount?:number; cityId?: EdenCityId; resourceIds: EdenAgentResourceId[]; selectedIndex?:number; searchState?:'idle'|'loading'|'ready'|'error';mapState?:'not-shown'|'loading'|'ready'|'unavailable' };
 
 /** A map finishing its tiles does not change which published listing a command describes. */
 export function sameDirectoryView(a:EdenAgentContext,b:EdenAgentContext|null,includeMapState=false):boolean {
-  return b!==null && a.page===b.page && a.category===b.category && a.cityId===b.cityId &&
+  return b!==null && JSON.stringify(a.giving)===JSON.stringify(b.giving) && a.page===b.page && a.category===b.category && a.cityId===b.cityId &&
     a.radius===b.radius && a.heading===b.heading && a.filtered===b.filtered && a.mappedCount===b.mappedCount && a.view===b.view && a.directory===b.directory && a.synthetic===b.synthetic &&
     a.searchState===b.searchState && a.resultCount===b.resultCount && a.selectedIndex===b.selectedIndex &&
     a.resourceIds.length===b.resourceIds.length && a.resourceIds.every((id,i)=>id===b.resourceIds[i]) &&
     (!includeMapState||a.mapState===b.mapState);
 }
 export type EdenAgentIntent =
+  | { goal:'find-opportunities'; contributionType:'food'|'goods'|'volunteer'|'financial'; cityId:EdenCityId; radius:EdenRadius }
+  | { goal:'inspect-opportunity'; ordinal:number }
   | { goal: 'find-resources'; category: EdenCategory; cityId: EdenCityId; radius?: EdenRadius }
   | { goal: 'adjust-distance'; radius: EdenRadius }
   | { goal: 'inspect-resource'; ordinal: number; view: 'details' | 'map' }
@@ -74,7 +77,9 @@ export function validateEdenAgentResourceIds(value: unknown, directory = false):
 }
 export function validateEdenAgentContext(value: unknown): EdenAgentContext | null {
   const input = object(value);
-  if (!input || !only(input, ['page', 'category', 'radius', 'resultCount', 'synthetic', 'directory', 'cityId', 'resourceIds','selectedIndex','searchState','mapState','filtered','view','mappedCount','heading']) || (Object.hasOwn(input, 'cityId') && !city(input.cityId))) return null;
+  if (!input || !only(input, ['giving', 'page', 'category', 'radius', 'resultCount', 'synthetic', 'directory', 'cityId', 'resourceIds','selectedIndex','searchState','mapState','filtered','view','mappedCount','heading']) || (Object.hasOwn(input, 'cityId') && !city(input.cityId))) return null;
+  const giving = Object.hasOwn(input,'giving') ? validateEdenGivingContext(input.giving) : undefined;
+  if(giving===null || giving && (input.page!=='give'||input.directory!=='public'||input.synthetic!==false)) return null;
   const safe = validateEdenPageContext({ page: input.page, resultCount: input.resultCount, synthetic: input.synthetic,
     ...(Object.hasOwn(input, 'category') ? { category: input.category } : {}), ...(Object.hasOwn(input, 'radius') ? { radius: input.radius } : {}) });
   const directory = input.directory === 'public' && input.synthetic === false;
@@ -89,12 +94,14 @@ export function validateEdenAgentContext(value: unknown): EdenAgentContext | nul
     || Object.hasOwn(input,'selectedIndex')&&(!Number.isInteger(input.selectedIndex)||Number(input.selectedIndex)<1||Number(input.selectedIndex)>safe.resultCount)
     || Object.hasOwn(input,'searchState')&&(typeof input.searchState!=='string'||!['idle','loading','ready','error'].includes(input.searchState))
     || Object.hasOwn(input,'mapState')&&(typeof input.mapState!=='string'||!['not-shown','loading','ready','unavailable'].includes(input.mapState))) return null;
-  return { ...safe, ...(heading?{heading}:{}), ...(input.filtered===true?{filtered:true as const}:{}), ...(input.view==='map'||input.view==='list'?{view:input.view}:{}), ...(Number.isInteger(input.mappedCount)?{mappedCount:Number(input.mappedCount)}:{}), ...(directory ? { directory: 'public' as const } : {}), ...(city(input.cityId) ? { cityId: normalizeEdenCityId(input.cityId)! } : {}), resourceIds,...(Object.hasOwn(input,'selectedIndex')?{selectedIndex:Number(input.selectedIndex)}:{}),...(Object.hasOwn(input,'searchState')?{searchState:input.searchState as EdenAgentContext['searchState']}:{}),...(Object.hasOwn(input,'mapState')?{mapState:input.mapState as EdenAgentContext['mapState']}:{}) };
+  return { ...safe, ...(giving?{giving}:{}), ...(heading?{heading}:{}), ...(input.filtered===true?{filtered:true as const}:{}), ...(input.view==='map'||input.view==='list'?{view:input.view}:{}), ...(Number.isInteger(input.mappedCount)?{mappedCount:Number(input.mappedCount)}:{}), ...(directory ? { directory: 'public' as const } : {}), ...(city(input.cityId) ? { cityId: normalizeEdenCityId(input.cityId)! } : {}), resourceIds,...(Object.hasOwn(input,'selectedIndex')?{selectedIndex:Number(input.selectedIndex)}:{}),...(Object.hasOwn(input,'searchState')?{searchState:input.searchState as EdenAgentContext['searchState']}:{}),...(Object.hasOwn(input,'mapState')?{mapState:input.mapState as EdenAgentContext['mapState']}:{}) };
 }
 export function validateEdenAgentIntent(value: unknown): EdenAgentIntent | null {
   const input = object(value);
   if (!input) return null;
   switch (input.goal) {
+    case 'find-opportunities': { const action=validateEdenAction({type:'giving-search',contributionType:input.contributionType,city:input.cityId,radius:input.radius}); return only(input,['goal','contributionType','cityId','radius']) && action?.type==='giving-search' ? {goal:'find-opportunities',contributionType:action.contributionType,cityId:action.city,radius:action.radius} : null; }
+    case 'inspect-opportunity': return only(input,['goal','ordinal']) && Number.isInteger(input.ordinal) && Number(input.ordinal)>=1 && Number(input.ordinal)<=20 ? {goal:'inspect-opportunity',ordinal:Number(input.ordinal)} : null;
     case 'find-resources': return only(input, ['goal', 'category', 'cityId', 'radius']) && category(input.category) && city(input.cityId)
       && (!Object.hasOwn(input, 'radius') || radius(input.radius)) ? { goal: input.goal, category: input.category, cityId: normalizeEdenCityId(input.cityId)!, ...(radius(input.radius) ? { radius: input.radius } : {}) } : null;
     case 'adjust-distance': return only(input, ['goal', 'radius']) && radius(input.radius) ? { goal: input.goal, radius: input.radius } : null;
@@ -119,7 +126,7 @@ export function validateEdenAgentRequest(value: unknown): EdenAgentRequest | nul
   const input = object(value);
   if (!input || Object.keys(input).length !== 3 || !only(input, ['intent', 'context', 'noticeVersion']) || input.noticeVersion !== EDEN_NOTICE_VERSION) return null;
   const intent = validateEdenAgentIntent(input.intent), context = validateEdenAgentContext(input.context);
-  if (!intent || !context || ((intent.goal === 'inspect-resource'||intent.goal==='check-open-now') && intent.ordinal > context.resultCount)
+  if (!intent || !context || intent.goal==='inspect-opportunity'&&!context.giving?.ids[intent.ordinal-1] || ((intent.goal === 'inspect-resource'||intent.goal==='check-open-now') && intent.ordinal > context.resultCount)
     || (['adjust-distance', 'change-category', 'inspect-resource', 'read-results', 'clear-filters'].includes(intent.goal) && (!context.cityId || !context.category || !context.radius))) return null;
   return { intent, context, noticeVersion: EDEN_NOTICE_VERSION };
 }
@@ -135,6 +142,8 @@ export function validateEdenAgentAction(value: unknown, intent: EdenAgentIntent,
   const action = validateEdenAction(value);
   if (!action) return null;
   switch (intent.goal) {
+    case 'find-opportunities': return action.type==='giving-search' && action.city===intent.cityId && action.contributionType===intent.contributionType && action.radius===intent.radius ? action : null;
+    case 'inspect-opportunity': return action.type==='giving-open' && action.index===intent.ordinal && !!context.giving?.ids[intent.ordinal-1] ? action : null;
     case 'clarify-search': return null;
     case 'find-resources': return action.type === 'search' && action.category === intent.category && action.city === intent.cityId && action.radius !== undefined && (intent.radius === undefined || action.radius === intent.radius) ? action : null;
     case 'adjust-distance': return action.type === 'radius' && action.radius === intent.radius ? action : null;
@@ -196,6 +205,8 @@ function cityCorrection(text:string, category:EdenCategory|undefined, radius:Ede
 export function reduceEdenAgentInput(raw: unknown, context: EdenAgentContext, pending?: EdenAgentIntent): { status: 'supported'; intent: EdenAgentIntent } | { status: 'sensitive' | 'unsupported' | 'clarify'; message: string; localOnly?:true } {
   const safe = validateEdenAgentContext(context);
   if (!safe || typeof raw !== 'string' || raw.length > EDEN_MAX_COMMAND_LENGTH || /[\u0000-\u001f\u007f\p{Cf}]/u.test(raw)) return { status: 'unsupported', message: 'This request cannot be processed safely. Please use a resource category, city, distance or numbered result.' };
+  const giving=reduceGivingRequest(raw,safe.giving);
+  if(giving)return {status:'supported',intent:giving};
   const checkedPending = pending === undefined ? undefined : validateEdenAgentIntent(pending);
   if (pending !== undefined && checkedPending?.goal !== 'clarify-search'&&checkedPending?.goal!=='find-resources') return { status: 'unsupported', message: 'Please send a complete resource request.' };
   // Clarification memory contributes only already validated public enums to
@@ -274,6 +285,8 @@ export function reduceEdenAgentInput(raw: unknown, context: EdenAgentContext, pe
     case 'show-map':return {status:'unsupported',message:'Use the directory map control.'}; // Host surface and Live tools validate this control separately.
     case 'navigate-public':intent={goal:'navigate-public',page:action.page};break;
     case 'read-hours':intent={goal:'check-open-now',ordinal:action.index};break;
+    case 'giving-search': intent={goal:'find-opportunities',cityId:action.city,contributionType:action.contributionType,radius:action.radius};break;
+    case 'giving-open': intent={goal:'inspect-opportunity',ordinal:action.index};break;
     default: intent = { goal: action.type };
   }
   return validateEdenAgentRequest({ intent, context: safe, noticeVersion: EDEN_NOTICE_VERSION }) ? { status: 'supported', intent }

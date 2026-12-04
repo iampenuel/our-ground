@@ -1,3 +1,4 @@
+import { validateAccountIntent, type AccountIntent } from '../shared/account-intent.ts';
 import { exactAuthOrigins, googleCallbackCode, googleOAuthOptions, loopbackUrl, validGoogleFlowId, validAuthConfiguration, withoutProviderCredentials } from '../shared/auth-security';
 import type { PendingGoogle } from '../shared/auth-security';
 import { createClient, type AuthChangeEvent, type Session, type SupabaseClient } from '@supabase/supabase-js';
@@ -35,7 +36,7 @@ export async function verifyEmailCode(email: string, code: string): Promise<void
   const { data, error } = await authClient().auth.verifyOtp({ email: email.trim(), token: code.trim(), type: 'email' });
   if (error || !data.session || !data.user?.email_confirmed_at) throw new Error('That code could not be verified or has expired. Request a new code and try again.');
 }
-export async function signInWithGoogle(requestAccess = false):Promise<void> {
+export async function signInWithGoogle(requestAccess: boolean | AccountIntent = false):Promise<void> {
   if(!isGoogleSignInConfigured())throw new Error('Google sign-in is not configured for this address.');
   try {
     const {data,error}=await authClient().auth.signInWithOAuth(googleOAuthOptions(window.location.origin,exactAuthOrigins(import.meta.env.VITE_ACCOUNT_ALLOWED_ORIGINS),isGoogleSignInConfigured()));
@@ -46,14 +47,15 @@ export async function signInWithGoogle(requestAccess = false):Promise<void> {
     // specific flow ID out of the URL and use it for the matching exchange.
     const pending: PendingGoogle = {
       origin: window.location.origin, startedAt: Date.now(), nonce: crypto.randomUUID(),
-      flowId: data.flowId, requestAccess,
+      flowId: data.flowId, requestAccess: requestAccess === true,
+      intent: typeof requestAccess === 'object' ? validateAccountIntent(requestAccess) ?? undefined : undefined,
     };
     window.sessionStorage.setItem(pendingGoogleKey, JSON.stringify(pending));
     window.location.assign(target.href);
   } catch { window.sessionStorage.removeItem(pendingGoogleKey);throw new Error('Google sign-in could not be started. Please try again.'); }
 }
 /** Only the locally initiated PKCE callback may exchange a code; return is fixed. */
-export async function finishAuthCallback(): Promise<void> {
+export async function finishAuthCallback(): Promise<AccountIntent | void> {
   const url=new URL(window.location.href);
   let pending:PendingGoogle|null=null;
   try { pending=JSON.parse(window.sessionStorage.getItem(pendingGoogleKey)??'null'); }catch{ /* Missing or corrupted state fails closed. */ }
@@ -71,6 +73,7 @@ export async function finishAuthCallback(): Promise<void> {
     const {data, error} = await authClient().auth.exchangeCodeForSession(code, pending?.flowId ? {flowId:pending.flowId} : undefined);
     if (error || !data.session) throw new Error('Missing session');
     if (pending?.requestAccess === true) window.history.replaceState(null, '', '/account?intent=request');
+    return validateAccountIntent(pending?.intent) ?? { destination: pending?.requestAccess ? '/account?intent=request' : '/account' };
   }
   catch { throw new Error('This sign-in request is invalid or expired. Start sign-in again.'); }
 }

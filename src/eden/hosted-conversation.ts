@@ -1,3 +1,4 @@
+import { edenGivingContext } from './giving-bridge.ts';
 import {publicPageHeading} from '../../shared/eden-public-pages.ts';
 import {EDEN_NOTICE_VERSION,type EdenAction} from '../../shared/eden-assistant.ts';
 import {reduceEdenAgentInput,sameDirectoryView,validateEdenAgentContext,validateEdenAgentActionResponse,validateAgentReplyResponse,type EdenAgentIntent} from '../../shared/eden-agent.ts';
@@ -15,7 +16,7 @@ export function currentHostedContext(){
   const visibleHeading=document.querySelector<HTMLElement>('#app main h1');
   const heading=visibleHeading?publicPageHeading(page.page,visibleHeading.innerText.replace(/\s+/g,' ').trim()):undefined;
   const selected=rows.findIndex(r=>r.selected);
-  return validateEdenAgentContext({...page,directory:'public',...(heading?{heading}:{}),resultCount:rows.length,
+  return validateEdenAgentContext({...page,...(page.page==='give'&&edenGivingContext()?{giving:edenGivingContext()}:{}),directory:'public',...(heading?{heading}:{}),resultCount:rows.length,
     resourceIds:rows.map(r=>r.id),...(selected<0?{}:{selectedIndex:selected+1}),
     ...(['support','resource'].includes(page.page)?{view:view.mapState==='not-shown'?'list':'map',mappedCount:view.results.filter(r=>r.kind==='mapped').length,...(view.hasFilter?{filtered:true}:{})}:{}),
     ...(view.cityId?{cityId:view.cityId}:{}),searchState:view.loading,mapState:view.mapState});
@@ -40,6 +41,8 @@ function directControl(text:string):EdenSurface|undefined{
 }
 function localAction(intent:EdenAgentIntent):EdenAction|null{
   switch(intent.goal){
+    case 'find-opportunities':return {type:'giving-search',city:intent.cityId,contributionType:intent.contributionType,radius:intent.radius};
+    case 'inspect-opportunity':return {type:'giving-open',index:intent.ordinal};
     case 'find-resources':return {type:'search',city:intent.cityId,category:intent.category,radius:intent.radius??10};
     case 'change-category':return {type:'refine',category:intent.category};
     case 'adjust-distance':return {type:'radius',radius:intent.radius};
@@ -116,7 +119,7 @@ export function createHostedConversation(){
     const controls=currentPageControls();
     const choices=conversationChoices(symbols,before,controls,previous);
     let followUp:number|undefined;
-    if(isSocialTurn(symbols)||!intent||intent.goal==='help'||choices.some(c=>c.kind==='search-and-open')){
+    if(isSocialTurn(symbols)||!intent||intent.goal==='help'||(intent.goal!=='find-opportunities'&&intent.goal!=='inspect-opportunity'&&choices.some(c=>c.kind==='search-and-open'))){
       let chosen:PublicDecision|undefined;
       let replyText,speechTicket;
       if(aiAvailable){

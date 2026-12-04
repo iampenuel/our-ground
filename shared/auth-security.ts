@@ -1,3 +1,4 @@
+import type { AccountIntent } from './account-intent.ts';
 export type AuthEnvironment = Record<string,string|undefined>;
 export function productionRuntime(env:AuthEnvironment) { return env.VERCEL === '1' || Boolean(env.VERCEL_ENV) || env.NODE_ENV === 'production'; }
 export function loopbackUrl(value:string) { try { const u=new URL(value); return ['localhost','127.0.0.1','[::1]'].includes(u.hostname); } catch { return false; } }
@@ -44,7 +45,7 @@ export function googleOAuthOptions(origin:string,approvedOrigins:string[],enable
   if(!enabled||!approvedOrigins.includes(origin)||new URL(origin).origin!==origin)throw new Error('Google sign-in is not approved for this origin.');
   return {provider:'google' as const,options:{redirectTo:origin+'/auth/callback',scopes:'openid email profile',queryParams:{access_type:'online',prompt:'select_account'},skipBrowserRedirect:true}};
 }
-export type PendingGoogle = { origin: string; startedAt: number; nonce: string; flowId?: string; requestAccess?: boolean };
+export type PendingGoogle = { origin: string; startedAt: number; nonce: string; flowId?: string; requestAccess?: boolean; intent?: AccountIntent };
 export function validGoogleFlowId(value: unknown): value is string {
   return typeof value === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(value);
 }

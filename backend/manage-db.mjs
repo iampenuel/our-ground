@@ -27,17 +27,18 @@ try {
   if (extension && extension.schema!=='extensions') throw new Error('PostGIS already uses a different schema. Review schema references; no extension was moved.');
   if (mode === 'migrate') {
     if (!args.includes('--apply')) throw new Error('Use --apply after reviewing backend/migrations. Demo seeds also require --include-demo.');
-    const files = ['001_init.sql',...(args.includes('--include-demo')?['002_demo_seed.sql']:[]),'003_api_role.sql','004_private_schema_access.sql','005_organization_accounts.sql','006_security_boundary.sql','007_privacy_retention.sql','008_nationwide_resources.sql','009_resource_privacy_withdrawals.sql','010_location_privacy_boundary.sql','011_geographic_reference.sql','012_bounded_privacy_retention.sql','013_resolved_retention_holds.sql','014_reviewed_food_sources.sql','015_pgc_food_assistance.sql','016_food_row_lineage.sql','017_community_search.sql','018_hud_counselors.sql','019_census_city_aliases.sql','020_postal_reference.sql'];
+    const files = ['001_init.sql',...(args.includes('--include-demo')?['002_demo_seed.sql']:[]),'003_api_role.sql','004_private_schema_access.sql','005_organization_accounts.sql','006_security_boundary.sql','007_privacy_retention.sql','008_nationwide_resources.sql','009_resource_privacy_withdrawals.sql','010_location_privacy_boundary.sql','011_geographic_reference.sql','012_bounded_privacy_retention.sql','013_resolved_retention_holds.sql','014_reviewed_food_sources.sql','015_pgc_food_assistance.sql','016_food_row_lineage.sql','017_community_search.sql','018_hud_counselors.sql','019_census_city_aliases.sql','020_postal_reference.sql','021_personal_accounts.sql','022_community_opportunities.sql'];
     await sql.begin(async tx => {
       await tx`select pg_advisory_xact_lock(hashtext('our-ground-migrations'))`;
       await tx`create schema if not exists our_ground_meta`;
       await tx`revoke all on schema our_ground_meta from public`;
       await tx`create table if not exists our_ground_meta.migrations(name text primary key,sha256 text not null,applied_at timestamptz not null default now())`;
+      const applied = new Map((await tx`select name,sha256 from our_ground_meta.migrations`).map(row=>[row.name,row.sha256]));
       for (const file of files) {
         const source = await readFile(new URL('./migrations/'+file,import.meta.url),'utf8');
         const hash = createHash('sha256').update(source).digest('hex');
-        const [prior] = await tx`select sha256 from our_ground_meta.migrations where name=${file}`;
-        if (prior) { if (prior.sha256!==hash) throw new Error('Previously applied migration changed: '+file); console.log('Already applied: '+file); continue; }
+        const prior = applied.get(file);
+        if (prior) { if (prior!==hash) throw new Error('Previously applied migration changed: '+file); console.log('Already applied: '+file); continue; }
         if (file==='002_demo_seed.sql') await checkDemoIds(tx);
         await tx.unsafe(source);
         await tx`insert into our_ground_meta.migrations(name,sha256) values (${file},${hash})`;

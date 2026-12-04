@@ -1,0 +1,43 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {validateAccountIntent} from '../shared/account-intent.ts';
+import {validPreferences} from '../shared/personal-account.ts';
+import {v2Features,v2RequestAllowed} from '../shared/v2-release.ts';
+import {handleOrganization} from '../backend/organization-api.ts';
+const id='a7000000-0000-4000-8000-000000000008';
+test('sign-in intent permits only exact same-origin application paths and bound save actions',()=>{
+ assert.deepEqual(validateAccountIntent({destination:'/resources/'+id,save:{kind:'resource',id}}),{destination:'/resources/'+id,save:{kind:'resource',id}});
+ for(const destination of ['https://evil.invalid','//evil.invalid','/\\evil.invalid','/account?next=https://evil.invalid','/auth/callback','/account/administration','/resources/not-a-uuid','/give?opportunity='+id+'&next=/staff'])assert.equal(validateAccountIntent({destination}),null);
+ assert.equal(validateAccountIntent({destination:'/give',save:{kind:'resource',id}}),null);
+ assert.equal(validateAccountIntent({destination:'/account',role:'admin'}),null);
+});
+test('optional interests are multiple and never accept authority or identifying extras',()=>{
+ const p={interests:['find','give'],community:'Harrisburg, PA',giving_types:['food'],onboarding:'completed',notifications:false};
+ assert(validPreferences(p));assert(validPreferences({...p,interests:[],onboarding:'dismissed'}));
+ for(const bad of [{role:'admin'},{user_id:id},{interests:['admin']},{interests:['give','give']},{community:'x'.repeat(81)},{giving_types:['cash_app']},{notifications:'true'}])assert.equal(validPreferences({...p,...bad}),false);
+});
+test('V2 switches are independent and cannot enable the public competition hostname',()=>{
+ const env={VERCEL:'1',VERCEL_ENV:'production',VERCEL_URL:'candidate.vercel.app',V2_RELEASE_MODE:'protected_candidate',V2_CANDIDATE_ORIGIN:'https://candidate.vercel.app',V2_PERSONAL_ACCOUNTS:'true',V2_OPPORTUNITIES:'true'};
+ assert.deepEqual(v2Features(env),{personal:true,claims:false,management:false,opportunities:true,review:false});
+ assert(v2RequestAllowed(env,new URL('https://candidate.vercel.app/account')));
+ assert(!v2RequestAllowed(env,new URL('https://ourground.vercel.app/account')));
+ assert(!v2Features({...env,VERCEL_URL:'ourground.vercel.app',V2_CANDIDATE_ORIGIN:'https://ourground.vercel.app'}).personal);
+ assert(!v2Features({...env,V2_RELEASE_MODE:'local'}).personal);
+ assert(!v2Features({}).personal);
+ const preview={...env,VERCEL_ENV:'preview',VERCEL_URL:'immutable.vercel.app',VERCEL_PROJECT_ID:'prj_eU9xRSetSQYTbkAce2cYIR5zx8c2',VERCEL_BRANCH_URL:'candidate.vercel.app'};
+ assert(v2Features(preview).personal);
+ assert(v2RequestAllowed(preview,new URL('https://candidate.vercel.app/account')));
+ assert(!v2Features({...preview,VERCEL_PROJECT_ID:'wrong'}).personal);
+ assert(!v2Features({...preview,VERCEL_ENV:'production'}).personal);
+ assert(!v2Features({...preview,VERCEL_PROJECT_PRODUCTION_URL:'candidate.vercel.app'}).personal);
+});
+test('personal API binds the verified actor and keeps organization routes closed independently',async()=>{
+ const calls=[];const deps={configured:true,managementDisabled:true,features:{personal:true,claims:false,management:false,opportunities:false,review:false},candidateOrigin:'https://candidate.vercel.app',allowedOrigins:new Set(['https://candidate.vercel.app']),rateSalt:'fixture',verify:async()=>({id,email:'synthetic@example.invalid',sessionId:id,expiresAt:2000000000}),revokeProvider:async()=>{},startEmail:async()=>{},store:{command:async(actor,action,input)=>{calls.push({actor,action,input});return action==='session.check'?{active:true}:{};},consumeAccountLimit:async()=>true}};
+ const send=(path,method='GET',body)=>handleOrganization(new Request('https://candidate.vercel.app/api/v1'+path,{method,headers:{authorization:'Bearer fixture',origin:'https://candidate.vercel.app','content-type':'application/json'},body:body?JSON.stringify(body):undefined}),path,deps);
+ assert.equal((await send('/org/personal')).status,200);
+ assert.equal(calls.at(-1).actor,id);assert.equal(calls.at(-1).action,'personal.get');
+ assert.equal((await send('/org/claims','POST',{})).status,403);
+ assert.equal((await send('/org/admin')).status,403);
+ assert.equal((await send('/org/personal/save','POST',{id,kind:'resource',user_id:'someone-else'})).status,422);
+ assert.equal((await handleOrganization(new Request('https://ourground.vercel.app/api/v1/org/personal'),'/org/personal',deps)).status,404);
+});

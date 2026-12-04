@@ -1,3 +1,4 @@
+import { v2Features } from '../shared/v2-release.ts';
 import {createDirectoryCityLookup} from './directory-city.ts';
 import {createEdenService} from './eden-api.ts';
 import {createPostgresGeographicReference} from './geographic-reference.ts';
@@ -79,12 +80,14 @@ export function productionDependencies(): Dependencies {
   const repo=mode==='demo'?new DemoRepository(process.env.DEMO_EDITOR_USER_ID):new PostgresRepository();
   const directoryCity=reference?createDirectoryCityLookup(reference,Date.now,locations):undefined;
   const eden=createEdenService(process.env,{agentRepository:repo,directoryCity});
+  const features=v2Features(process.env);
   const auth = createOrganizationAuth(process.env), store = new PostgresOrganizationStore();
   // Only the designated protected preview may serve the organization-management workflow on Vercel.
   const hostedSignInOnly = process.env.VERCEL_ENV==='production'||process.env.VERCEL==='1'&&!(process.env.VERCEL_ENV==='preview'&&process.env.VERCEL_PROJECT_ID==='prj_eU9xRSetSQYTbkAce2cYIR5zx8c2');
   const organizations: OrganizationDependencies = {
-    managementDisabled: hostedSignInOnly,
-    configured: (!hostedSignInOnly||process.env.ACCOUNT_RELEASE_MODE==='signin_only') && mode === 'postgres' && Boolean(process.env.DATABASE_URL) && auth.configured,
+    features, candidateOrigin:process.env.V2_CANDIDATE_ORIGIN,
+    managementDisabled: hostedSignInOnly || features.personal,
+    configured: (!hostedSignInOnly||process.env.ACCOUNT_RELEASE_MODE==='signin_only'||features.personal) && mode === 'postgres' && Boolean(process.env.DATABASE_URL) && auth.configured,
     emailConfigured:auth.emailConfigured, verify: auth.verify, startEmail: auth.startEmail, revokeProvider: auth.revokeProvider,
     allowedOrigins: new Set(accountAllowedOrigins(process.env.ACCOUNT_ALLOWED_ORIGINS)),
     rateSalt: process.env.DATABASE_URL ?? '', store,limitAuth:request=>publicProtection.admit('auth',request),limitLogout:request=>publicProtection.admit('logout',request)

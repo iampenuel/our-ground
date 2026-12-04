@@ -1,3 +1,8 @@
+import { validOpportunityDocument, opportunityUrl } from '../shared/opportunities.ts';
+import { validPreferences } from '../shared/personal-account.ts';
+import { validSaveKind } from '../shared/account-intent.ts';
+import type { V2Features } from '../shared/v2-release.ts';
+import { loopbackUrl } from '../shared/auth-security.ts';
 import {isResourceState} from '../shared/resource-geography.ts';
 import {validPoint} from '../shared/us-location.ts';
 import { randomUUID } from 'node:crypto';
@@ -13,6 +18,8 @@ import { UnavailableError } from './errors.ts';
 export interface OrganizationPrincipal { id:string; email:string; sessionId:string; expiresAt:number }
 export interface OrganizationDependencies {
   configured:boolean;
+  features?:V2Features;
+  candidateOrigin?:string;
   emailConfigured?:boolean;
   managementDisabled?:boolean;
   verify(token:string):Promise<OrganizationPrincipal|null>;
@@ -67,11 +74,18 @@ export async function handleOrganization(request:Request,path:string,deps?:Organ
  const requestId=randomUUID();let authorized:{principal:OrganizationPrincipal;context:{requestId:string;sessionHash:string}}|undefined;
  const finish=(value:unknown,status=200,retryAfter?:number)=>{const r=response(value,status);r.headers.set('X-Request-Id',requestId);if(status===429)r.headers.set('Retry-After',String(retryAfter??60));return r;};
  try{
-  if(request.method==='GET'&&path==='/org/status')return finish({configured:Boolean(deps?.configured),method:'email_code',email_enabled:Boolean(deps?.configured&&!deps.managementDisabled&&deps.emailConfigured!==false),...(deps?.managementDisabled?{management_enabled:false}:{})});
+  const f=deps?.features;
+  if(f && Object.values(f).some(Boolean) && !(deps?.candidateOrigin ? new URL(request.url).origin===deps.candidateOrigin : loopbackUrl(request.url))) fail(404,'NOT_FOUND','Account action not found.');
+  if(request.method==='GET'&&path==='/org/status')return finish({configured:Boolean(deps?.configured),...(f?{features:f}:{}),method:f?.personal?'google':'email_code',email_enabled:Boolean(deps?.configured&&!deps.managementDisabled&&deps.emailConfigured!==false),...(deps?.managementDisabled?{management_enabled:false}:{})});
   if(!deps?.configured)fail(503,'ACCOUNT_NOT_CONFIGURED','Organization accounts are not configured yet. You can still find support without signing in.');
   const method=request.method.toUpperCase();
   // Launch policy is an allowlist: new management operations and legacy aliases are closed too.
-  if(deps.managementDisabled && !(method==='GET'&&path==='/org/account'||method==='POST'&&path==='/org/session/logout'))
+  if(deps.managementDisabled && !(method==='GET'&&path==='/org/account'||method==='POST'&&path==='/org/session/logout'
+    || f?.personal && path.startsWith('/org/personal')
+    || f?.opportunities && f?.management && /^\/org\/opportunities(?:\/|$)/.test(path)
+    || f?.claims && path==='/org/claims'
+    || f?.management && /^\/org\/listings(?:\/|$)/.test(path)
+    || f?.review && /^\/org\/admin(?:\/|$)/.test(path)))
     fail(403,'MANAGEMENT_DISABLED','Organization management is not available at launch.');
   if(method==='POST'&&path==='/org/auth/email'){
    if(deps.emailConfigured===false)fail(503,'AUTH_EMAIL_NOT_CONFIGURED','Email sign-in is not enabled. Use a configured sign-in method or browse without an account.');
@@ -86,11 +100,55 @@ export async function handleOrganization(request:Request,path:string,deps?:Organ
   const {principal,token,context}=await verifiedOrganizationSession(request,deps,requestId,method==='POST'&&path==='/org/session/logout'),actor=principal.id;authorized={principal,context};
   const command=(action:string,input:Record<string,unknown>={})=>deps.store.command(actor,action,input,context);
   if(method==='GET'&&path==='/org/account'){
-   if(deps.managementDisabled)return finish({email:principal.email,role:'user',organizations:[],listings:[],claims:[],revisions:[]});
+   if(deps.managementDisabled&&!f?.claims&&!f?.management&&!f?.review)return finish({email:principal.email,role:'user',organizations:[],listings:[],claims:[],revisions:[]});
    const data=await command('account.get') as Record<string,unknown>;return finish({...data,email:principal.email});}
   if(method==='POST'&&path==='/org/session/logout'){
    const b=await body(request);fields(b,[]);await command('session.revoke',{session_hash:sessionHash(principal.sessionId),expires_at:new Date(principal.expiresAt*1000).toISOString()});
    await deps.revokeProvider(token);return finish({signed_out:true});
+  }
+  if(path==='/org/opportunities'||path.startsWith('/org/opportunities/')||path.startsWith('/org/admin/opportunities')||path.startsWith('/org/admin/opportunity-reports')){
+   const admin=path.startsWith('/org/admin/');
+   if(!f?.opportunities||!(admin?f.review:f.management))fail(403,'OPPORTUNITIES_DISABLED','This opportunity workflow is not enabled.');
+   if(method==='GET'&&['/org/opportunities','/org/admin/opportunities'].includes(path)){
+    const query=new URL(request.url).searchParams, page=Number(query.get('page')??1);
+    if([...query.keys()].some(k=>k!=='page')||!Number.isInteger(page)||page<1||page>1000)fail(422,'VALIDATION_ERROR','Choose a valid workspace page.');
+    return finish(await command(admin?'opportunity.admin.queue':'opportunity.list',{page}));
+   }
+   if(method==='POST'&&path==='/org/opportunities'){
+    const b=await body(request);fields(b,['service_id','document']);if(!validOpportunityDocument(b.document))fail(422,'VALIDATION_ERROR','Check the need details, instructions, official link, and expiration (within 90 days).');
+    return finish(await command('opportunity.create',{service_id:id(b.service_id),document:b.document}),201);
+   }
+   const action=/^\/org\/opportunities\/([a-f0-9-]+)\/(edit|submit|close)$/i.exec(path);
+   if(method==='POST'&&action){const b=await body(request);fields(b,action[2]==='edit'?['expected_version','document']:['expected_version']);if(action[2]==='edit'&&!validOpportunityDocument(b.document))fail(422,'VALIDATION_ERROR','Check the opportunity details.');return finish(await command('opportunity.'+action[2],{id:id(action[1]),expected_version:version(b.expected_version),...(action[2]==='edit'?{document:b.document}:{})}));}
+   const review=/^\/org\/admin\/opportunities\/([a-f0-9-]+)\/(decide|withdraw)$/i.exec(path);
+   if(method==='POST'&&review){const b=await body(request);fields(b,review[2]==='decide'?['expected_version','decision','review_note','evidence_url','reviewed_url']:['expected_version','review_note']);const input:Record<string,unknown>={id:id(review[1]),expected_version:version(b.expected_version),review_note:text(b.review_note,5,1000,'the review note')};if(review[2]==='decide'){if(!['approved','rejected'].includes(String(b.decision)))fail(422,'VALIDATION_ERROR','Choose a review decision.');input.decision=b.decision;input.evidence_url=b.evidence_url||null;input.reviewed_url=b.reviewed_url||null;if(b.decision==='approved'&&!opportunityUrl(b.evidence_url))fail(422,'VALIDATION_ERROR','Record the official evidence URL.');}return finish(await command('opportunity.admin.'+review[2],input));}
+   const report=/^\/org\/admin\/opportunity-reports\/([a-f0-9-]+)$/i.exec(path);
+   if(method==='POST'&&report){const b=await body(request);fields(b,['review_note']);return finish(await command('opportunity.admin.report',{id:id(report[1]),review_note:text(b.review_note,5,1000,'the resolution note')}));}
+   fail(404,'NOT_FOUND','Opportunity action not found.');
+  }
+  if(path.startsWith('/org/personal')){
+   if(!f?.personal)fail(403,'PERSONAL_DISABLED','Personal accounts are not enabled on this site.');
+   if(method==='GET'&&path==='/org/personal')return finish(await command('personal.get'));
+   if(method==='PUT'&&path==='/org/personal/preferences'){
+    const b=await body(request);if(!validPreferences(b))fail(422,'VALIDATION_ERROR','Check your preferences.');
+    return finish(await command('personal.preferences',b));
+   }
+   if(method==='POST'&&['/org/personal/save','/org/personal/remove'].includes(path)){
+    const b=await body(request);fields(b,['kind','id']);if(!validSaveKind(b.kind))fail(422,'VALIDATION_ERROR','Choose a supported saved item.');
+    return finish(await command(path.endsWith('/save')?'personal.save':'personal.remove',{kind:b.kind,id:id(b.id)}));
+   }
+   if(method==='POST'&&path==='/org/personal/notifications/read'){
+    const b=await body(request);fields(b,[]);return finish(await command('personal.notifications.read'));
+   }
+   if(method==='POST'&&path==='/org/personal/close'){
+    const b=await body(request);fields(b,['confirmation']);if(b.confirmation!=='DELETE')fail(422,'VALIDATION_ERROR','Type DELETE to request account deletion.');
+    await command('personal.close',b);
+    // Private data and all application access are already removed transactionally.
+    // Provider identity erasure is completed by the operator; no service key in runtime.
+    try{await deps.revokeProvider(token);}catch{ /* Closed actor cannot use any API session. */ }
+    return finish({closed:true,provider_deletion:'operator_pending'});
+   }
+   fail(404,'NOT_FOUND','Account action not found.');
   }
   if(method==='POST'&&path==='/org/claims')return finish(await command('claims.create',validateClaim(await body(request))),202);
   const listing=/^\/org\/listings\/([0-9a-f-]+)$/i.exec(path)?.[1];
