@@ -1,0 +1,4 @@
+Google G artwork for the Google sign-in action, downloaded unchanged on 2026-12-04.
+Source: https://developers.google.com/static/identity/images/g-logo.png
+Branding: https://developers.google.com/identity/branding-guidelines
+Google and the Google logo are trademarks of Google LLC.

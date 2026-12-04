@@ -9,6 +9,8 @@
 .interest-row small{display:block;color:var(--og-muted);font-size:.875rem}
 .og-focused-dialog :focus-visible{outline:3px solid var(--og-blue);outline-offset:3px}
 .account-signin-background{position:fixed;inset:0;background:center/cover url('/images/our-ground/hero-courtyard-realistic-desktop.webp');pointer-events:none;z-index:1}
-.google-signin{display:inline-flex;align-items:center;justify-content:center;gap:12px;background:white!important;color:#1f1f1f!important;border:1px solid #747775!important;font:500 14px/1.4 Arial,sans-serif!important;padding:10px 16px!important;min-height:44px}
+.google-signin{display:inline-flex;align-items:center;justify-content:center;gap:10px;background:white!important;color:#1f1f1f!important;border:1px solid #747775!important;font:500 14px/20px Roboto,Arial,sans-serif!important;padding:10px 12px!important;min-height:44px}
 @media(prefers-reduced-transparency:reduce){.og-focused-dialog::backdrop{background:#e4e5e1;backdrop-filter:none}}
 @media(forced-colors:active){.og-focused-dialog{border:2px solid CanvasText}}
+
+.google-signin img{display:block;width:20px;height:20px;flex:none}
