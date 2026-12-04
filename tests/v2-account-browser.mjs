@@ -48,6 +48,7 @@ try {
   }
   const initialToken=issue(user,3600);
   let refreshedToken;
+  const resourceFixture={id:'11111111-1111-4111-8111-111111111111',title:'Synthetic local directory resource',summary:'Isolated browser fixture.',description:'Isolated browser fixture.',category_slugs:['food'],organization:{id:'22222222-2222-4222-8222-222222222222',name:'Synthetic local organization'},location:{city:'Harrisburg',state:'PA',address_label:'',latitude:40.27,longitude:-76.88},contact:{phone:null,website_url:null,directions_url:null},hours:[],eligibility_text:null,cost_summary:null,data_kind:'sourced_unverified',source_recorded_at:null,source:{url:null,recorded_at:null},distance_miles:0};
   const claims = [];
   const personal = new Map();
   const empty = () => ({preferences:null,saved:[],notifications:[]});
@@ -91,6 +92,10 @@ try {
   await context.route(origin+'/api/v1/**',async route => {
     const path = new URL(route.request().url()).pathname;
     if (path.endsWith('/org/status')) return route.fulfill({json:{configured:true,email_enabled:false,management_enabled:false,features:{personal:true,claims:true,management:true,opportunities:true,review:true}}});
+    if(path.endsWith('/locations/status'))return route.fulfill({json:{configured:false,referenceConfigured:true}});
+    if(path.endsWith('/geoapify/status'))return route.fulfill({json:{enabled:false}});
+    if(path.endsWith('/resources/'+resourceFixture.id))return route.fulfill({json:resourceFixture});
+    if(path.endsWith('/resources/search')||path.endsWith('/resources'))return route.fulfill({json:{items:[resourceFixture],total:1,page:1,page_size:20,has_next:false,search_center:{latitude:40.27,longitude:-76.88}}});
     if(path.endsWith('/opportunities/status'))return route.fulfill({json:{enabled:true}});
     if(path.includes('/org/personal')){
       const {principal}=bearer(route),data=personalFor(principal),body=route.request().method==='GET'?{}:route.request().postDataJSON();
@@ -146,8 +151,11 @@ try {
   await page.getByRole('button',{name:'Save preferences',exact:true}).waitFor();
   assert.deepEqual(personalFor(user).preferences.interests,['find','give','represent']);
   assert.equal(await page.locator('#serviceList a').count(),0,'Preferences grant no authority');
-  await page.evaluate(async () => { const {savePublicItem}=await import('/src/personal-saves.ts');await savePublicItem('resource','11111111-1111-4111-8111-111111111111','/resources/11111111-1111-4111-8111-111111111111'); });
-  await page.reload(); await page.getByRole('link',{name:'Synthetic saved reference',exact:true}).waitFor();
+  await page.goto(origin+'/support?resource='+resourceFixture.id);
+  await page.getByRole('button',{name:'Save resource',exact:true}).click();
+  await page.getByRole('button',{name:'Saved to My Account',exact:true}).waitFor();
+  assert.equal(personalFor(user).saved.length,1,'Inline directory details save the current actual record');
+  await page.goto(origin+'/account?intent=request'); await page.getByRole('link',{name:'Synthetic saved reference',exact:true}).waitFor();
   await page.getByRole('button',{name:'Remove Synthetic saved reference'}).click();
   await page.getByText('No saved resources yet.',{exact:false}).waitFor();
   assert.equal(personalFor(user).saved.length,0);

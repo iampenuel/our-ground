@@ -1,3 +1,4 @@
+import {resourceSaveActions} from './personal-save-view.ts';
 import type {ResourceDetail} from '../shared/contracts.ts';
 import {categoryName,contactActions,safeWebUrl} from './directory.ts';
 const esc=(value:string)=>value.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
@@ -46,7 +47,7 @@ export function resourceDetailContent(resource:ResourceDetail,options:{mapAvaila
  const trust=demo?'Fictional example — not a real service. Do not visit this location.':needsReview?'This imported record needs review. Confirm current information directly with the location.':imported?'Imported source information; not independently verified. Confirm current availability with the location.':'Source information; not independently verified. Confirm current availability with the location.';
  const address=normalized(resource.location.address_label),city=`${resource.location.city}, ${resource.location.state}`;
  const addressLine=address?esc(address):'Street address not listed.';
- const saves=!demo?`<div class="account-actions" data-personal-feature hidden><button class="secondary-button" data-save-kind="resource" data-save-id="${esc(resource.id)}" data-save-destination="/resources/${esc(resource.id)}">Save resource</button><button class="secondary-button" data-save-kind="organization" data-save-id="${esc(resource.organization.id)}" data-save-destination="/resources/${esc(resource.id)}">Save organization</button></div>`:'';
+ const saves=resourceSaveActions(resource);
  const contactButtons=[actions.phone?`<a class="search-button" href="${esc(actions.phone)}">${phoneIcon}Call location</a>`:'',actions.directions?external(actions.directions,'Directions',pinIcon):'',actions.website?external(actions.website,'Website',webIcon):''].join('');
  const licenseUrl=demo?null:safeWebUrl(provenance?.license_url??null);
  const license=provenance&&!demo?(provenance.license_name?`<p>License: ${licenseUrl?`<a href="${esc(licenseUrl)}" target="_blank" rel="noopener noreferrer">${esc(provenance.license_name)}<span class="visually-hidden"> (opens a new tab)</span></a>`:esc(provenance.license_name)}</p>`:'')+(provenance.attribution?`<p>${esc(provenance.attribution)}</p>`:''):'';

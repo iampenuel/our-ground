@@ -1,3 +1,4 @@
+import {resourceSaveActions} from './personal-save-view.ts';
 import { geoapifyTerms as discoveryTerms } from '../shared/geoapify.ts';
 import type { GeoStatus as DiscoveryStatus, GeoPlace as DiscoveredPlace } from '../shared/geoapify.ts';
 import type { ResourceCard, ResourceDetail } from '../shared/contracts.ts';
@@ -165,7 +166,7 @@ export async function mountSupportPage(root:HTMLElement, options:SupportPageOpti
     if(activeResource&&state.resource===activeResource.id&&!visible.some(item=>item.kind==='directory'&&item.record.id===activeResource!.id)){
       linked.innerHTML='<p>Shared resource · shown separately from the matching results and their count.</p>'+supportCards([{kind:'directory',key:'directory:'+activeResource.id,record:{...activeResource,distance_miles:0}}],selection.current(),resultUrl(),submitted.intent,{activeResource:state.resource,linked:true});
     }
-    listScroll.querySelectorAll<HTMLElement>('[data-resource-content]').forEach(slot=>{const active=slot.dataset.resourceContent===state.resource;slot.hidden=!active;if(!active){slot.replaceChildren();return;}const facts=activeResource?resourceUsefulFacts(activeResource):'';slot.innerHTML=resourceLoading?'<p role="status">Loading additional information…</p>':activeResource?'<div class="support-resource-notice"><p>Selected resource</p><button type="button" class="support-resource-close" data-resource-close>Close</button></div>'+facts:resourceMessage?'<p>'+esc(resourceMessage)+'</p><button type="button" class="support-resource-close" data-resource-close>Close</button>':'';});
+    listScroll.querySelectorAll<HTMLElement>('[data-resource-content]').forEach(slot=>{const active=slot.dataset.resourceContent===state.resource;slot.hidden=!active;if(!active){slot.replaceChildren();return;}const facts=activeResource?resourceUsefulFacts(activeResource):'';slot.innerHTML=resourceLoading?'<p role="status">Loading additional information…</p>':activeResource?'<div class="support-resource-notice"><p>Selected resource</p><button type="button" class="support-resource-close" data-resource-close>Close</button></div>'+facts+resourceSaveActions(activeResource):resourceMessage?'<p>'+esc(resourceMessage)+'</p><button type="button" class="support-resource-close" data-resource-close>Close</button>':'';});
     listScroll.querySelectorAll<HTMLAnchorElement>('[data-resource-open]').forEach(button=>button.setAttribute('aria-expanded',String(button.dataset.resourceOpen===state.resource)));
     reports.restore();showDraftNotice();
     if(activeResource)el('supportResults').hidden=false;

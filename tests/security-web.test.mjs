@@ -61,6 +61,9 @@ test('secret detection reports positions without returning credential text',()=>
   assert(!JSON.stringify(result).includes(fake));assert(!JSON.stringify(result).includes(privateKey));
   const jwt=['eyJhbGciOiJIUzI1NiJ9',Buffer.from(JSON.stringify({role:'service_role'})).toString('base64url'),'signedfixture'].join('.');
   assert(secretFindings(jwt).some(x=>x.rule==='supabase-service-role-jwt'));
+  const googleAuth='AQ'+'.'+Array(50).fill('Q').join('');
+  assert(secretFindings(googleAuth).some(x=>x.rule==='google-auth-key'));
+  assert(!JSON.stringify(secretFindings(googleAuth)).includes(googleAuth));
   const publicGoogle='AI'+'za'+Array(35).fill('Q').join('');
   assert.equal(secretFindings(publicGoogle,[],[publicGoogle]).length,0);
   assert(secretFindings(publicGoogle,[publicGoogle],[publicGoogle]).some(x=>x.rule==='configured-server-secret'));
