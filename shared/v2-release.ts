@@ -5,7 +5,8 @@ function candidateHost(env:V2Environment,hostname:string){
   if(hostname==='ourground.vercel.app'||hostname===env.VERCEL_PROJECT_PRODUCTION_URL)return false;
   return hostname===env.VERCEL_URL || env.VERCEL_ENV==='preview'
     && env.VERCEL_PROJECT_ID==='prj_eU9xRSetSQYTbkAce2cYIR5zx8c2'
-    && hostname===env.VERCEL_BRANCH_URL;
+    && (hostname===env.VERCEL_BRANCH_URL
+      || hostname==='ourground-staging-git-eden10-penuels-projects-aa802b06.vercel.app');
 }
 export function v2Features(env: V2Environment): V2Features {
   const hosted = productionRuntime(env);

@@ -30,6 +30,12 @@ test('V2 switches are independent and cannot enable the public competition hostn
  assert(!v2Features({...preview,VERCEL_PROJECT_ID:'wrong'}).personal);
  assert(!v2Features({...preview,VERCEL_ENV:'production'}).personal);
  assert(!v2Features({...preview,VERCEL_PROJECT_PRODUCTION_URL:'candidate.vercel.app'}).personal);
+ const reviewer={...preview,VERCEL_BRANCH_URL:undefined,V2_CANDIDATE_ORIGIN:'https://ourground-staging-git-eden10-penuels-projects-aa802b06.vercel.app'};
+ assert(v2Features(reviewer).personal);
+ assert(v2RequestAllowed(reviewer,new URL(reviewer.V2_CANDIDATE_ORIGIN+'/account')));
+ assert(!v2Features({...reviewer,VERCEL_PROJECT_ID:'prj_4li6QnqulPgPbJpxMW2L9hczDNrS'}).personal);
+ assert(!v2Features({...reviewer,VERCEL_ENV:'production'}).personal);
+ assert(!v2RequestAllowed(reviewer,new URL('https://other.vercel.app/account')));
 });
 test('personal API binds the verified actor and keeps organization routes closed independently',async()=>{
  const calls=[];const deps={configured:true,managementDisabled:true,features:{personal:true,claims:false,management:false,opportunities:false,review:false},candidateOrigin:'https://candidate.vercel.app',allowedOrigins:new Set(['https://candidate.vercel.app']),rateSalt:'fixture',verify:async()=>({id,email:'synthetic@example.invalid',sessionId:id,expiresAt:2000000000}),revokeProvider:async()=>{},startEmail:async()=>{},store:{command:async(actor,action,input)=>{calls.push({actor,action,input});return action==='session.check'?{active:true}:{};},consumeAccountLimit:async()=>true}};
