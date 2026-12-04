@@ -6,7 +6,7 @@ export const previewPhotos = {
 } as const;
 
 const preview = `<div class="preview" inert aria-hidden="true">
-  <div class="preview-header"><span>Our Ground</span><div>Find Support　　 Give Support　　 For Organizations　　 About　　 Organization account</div></div>
+  <div class="preview-header"><span>Our Ground</span><div>Find Support　　 Give Support　　 For Organizations　　 About　　 Sign in</div></div>
   <div class="preview-hero">
     <picture><source media="(max-width: 800px)" srcset="${previewPhotos.mobile}"><img src="${previewPhotos.desktop}" alt="" width="1672" height="941" referrerpolicy="no-referrer"></picture>
     <div class="preview-copy"><div class="preview-headline">Stronger<br>communities<br>grow here.</div>
@@ -24,7 +24,7 @@ export const escapeAttribute = (s:string) => s.replace(/&/g,'&amp;').replace(/"/
 
 function documentResponse(title:string, body:string, status:number, stylesheetVersion=4) {
   // strict-origin preserves Chrome's native POST Origin without disclosing a callback query.
-  return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="strict-origin"><title>${title} · Our Ground</title><link rel="stylesheet" href="/eligibility.css?v=${stylesheetVersion}"></head><body>${body}</body></html>`, {
+  return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="strict-origin"><title>${title} · Our Ground</title><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta name="theme-color" content="#1C332C"><link rel="stylesheet" href="/eligibility.css?v=${stylesheetVersion}"></head><body>${body}</body></html>`, {
     status, headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'private, no-store','Referrer-Policy':'strict-origin','X-Robots-Tag':'noindex'},
   });
 }

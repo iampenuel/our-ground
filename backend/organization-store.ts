@@ -57,7 +57,11 @@ export class PostgresOrganizationStore implements OrganizationStore {
     const hash=context?.sessionHash ?? (action==='session.check'?input.session_hash:undefined);
     if(typeof hash!=='string'||!/^[a-f0-9]{64}$/.test(hash))throw new OrganizationStoreError(401,'REQUEST_CONTEXT_REQUIRED',errors.REQUEST_CONTEXT_REQUIRED[1]);
     const requestId=context?.requestId??randomUUID();
-    const rows=await this.execute('select app_private.organization_request($1::uuid,$2::text,$3::jsonb,$4::uuid,$5::text) as result',[actor,action,input,requestId,hash]);
+    const statement = action.startsWith('personal.')
+      ? 'select app_private.personal_request($1::uuid,$2::text,$3::jsonb,$4::uuid,$5::text) as result'
+      : action.startsWith('opportunity.') ? 'select app_private.opportunity_request($1::uuid,$2::text,$3::jsonb,$4::uuid,$5::text) as result'
+      : 'select app_private.organization_request($1::uuid,$2::text,$3::jsonb,$4::uuid,$5::text) as result';
+    const rows=await this.execute(statement,[actor,action,input,requestId,hash]);
     const result=rows[0]?.result;
     if(action==='session.check' && !(result as {active?:boolean})?.active) throw new OrganizationStoreError(401,'SESSION_EXPIRED',errors.SESSION_EXPIRED[1]);
     return result;

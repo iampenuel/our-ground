@@ -133,3 +133,24 @@ test('entrance policies are readable before entry without rewriting an age decis
  assert.equal(await adultGate(req('/privacy'),stage),null);
  assert.match(await (await adultGate(req('/terms'),stage)).text(),/The public directory is available without an Eden session\./);
 });
+
+test('installation metadata exemption is exact and never opens scripts, private routes or queried asset variants',async()=>{
+ for(const path of ['/manifest.webmanifest','/icon-192.png','/icon-512.png','/apple-touch-icon.png','/favicon.ico']){
+  for(const method of ['GET','HEAD'])assert.equal(await adultGate(req(path,{method}),config),null);
+  assert.equal((await adultGate(req(path,{method:'POST'}),config)).status,403);
+  for(const suffix of ['/account','.js','?path=eden/session'])assert.match(await (await adultGate(req(path+suffix),config)).text(),/<h1>Age confirmation<\/h1>/);
+ }
+ for(const path of ['/service-worker.js','/assets/main.js','/api/v1/org/personal'])assert(await adultGate(req(path),config));
+ const html=await (await adultGate(req('/'),config)).text();assert.match(html,/rel="manifest" href="\/manifest.webmanifest"/);assert.doesNotMatch(html,/<script/);
+});
+
+test('V2 protected candidate retains production age enforcement while legacy preview is unchanged',async()=>{
+ const stage={STAGING_RATE_LIMIT_SECRET:randomBytes(32).toString('hex'),VERCEL_ENV:'preview',VERCEL_PROJECT_ID:'prj_eU9xRSetSQYTbkAce2cYIR5zx8c2',V2_RELEASE_MODE:'protected_candidate',V2_CANDIDATE_ORIGIN:origin,VERCEL_URL:'immutable.vercel.app',VERCEL_BRANCH_URL:'protected.example',V2_PERSONAL_ACCOUNTS:'true'};
+ assert.match(await (await adultGate(req('/give'),stage)).text(),/<h1>Age confirmation<\/h1>/);
+ assert.equal((await adultGate(req('/api/v1/opportunities'),stage)).status,403);
+ assert.equal(await adultGate(req('/manifest.webmanifest'),stage),null);
+ const pass=await adultGate(req('/eligibility',{method:'POST',headers:{origin},body:new URLSearchParams({age:'19plus'})}),stage);
+ const cookie=pass.headers.get('set-cookie').split(';')[0];
+ assert.equal(await adultGate(req('/account',{headers:{cookie}}),stage),null);
+ assert.equal((await adultGate(req('/account/administration',{headers:{cookie}}),stage)).status,404);
+});

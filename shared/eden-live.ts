@@ -49,7 +49,7 @@ export function isEdenLiveResumeHandle(value: unknown): value is string {
 }
 export function validateEdenLiveContext(value: unknown): EdenLiveContext | null {
   const input = object(value);
-  if (!input || !only(input, ['page','category','radius','resultCount','synthetic','directory','cityId','resourceIds','selectedIndex','searchState','mapState'])) return null;
+  if (!input || !only(input, ['giving','page','category','radius','resultCount','synthetic','directory','cityId','resourceIds','selectedIndex','searchState','mapState'])) return null;
   const { selectedIndex, ...base } = input;
   let context:EdenAgentContext|null;try{context=validateEdenAgentContext(base);}catch{return null;}
   if (!context || Object.hasOwn(input, 'selectedIndex') && (!Number.isInteger(selectedIndex) || Number(selectedIndex) < 1 || Number(selectedIndex) > context.resultCount)) return null;
@@ -58,7 +58,8 @@ export function validateEdenLiveContext(value: unknown): EdenLiveContext | null 
 // Raw directory IDs are used only for app/server reconciliation, never in Live history or tool results.
 export function edenLiveModelContext(context: EdenLiveContext) {
   if (!context.directory) return context;
-  const {resourceIds: _ids,...page}=context;
+  const {resourceIds: _ids,giving,...page}=context;
+  if(giving){const {ids:_givingIds,...criteria}=giving;return {...page,giving:{...criteria,resultCount:giving.ids.length}};}
   return page;
 }
 export function validateEdenLiveClarification(value: unknown): EdenLiveClarification | null {
@@ -104,8 +105,10 @@ const closedToolObject=(properties:Record<string,unknown>,required=Object.keys(p
 export const EDEN_LIVE_TOOL_DEFINITIONS = [
   { name: 'read_public_page_context', behavior: 'BLOCKING', description: 'Read current permitted page/search state and server-checked public resource facts. Use before describing results or current selection.', parametersJsonSchema: { type: 'object', properties: {}, additionalProperties: false } },
   { name: 'perform_public_resource_action', behavior: 'BLOCKING', description: 'Execute an existing public navigation/search/result action. No accounts, forms, donations, private information or clinical decisions. Wait for the actual tool result before claiming success.', parametersJsonSchema: {
-    type:'object',properties:{type:{type:'string',enum:['search','radius','refine','details','select','help','navigate-support','read-results','clear-filters','read-page','read-hours','navigate-public','show-map']},category:categorySchema,city:citySchema,radius:radiusSchema,index:indexSchema,page:{type:'string',enum:[...EDEN_PUBLIC_DESTINATIONS]}},required:['type'],additionalProperties:false,
+    type:'object',properties:{type:{type:'string',enum:['giving-search','giving-open','search','radius','refine','details','select','help','navigate-support','read-results','clear-filters','read-page','read-hours','navigate-public','show-map']},contributionType:{type:'string',enum:['food','goods','volunteer','financial']},category:categorySchema,city:citySchema,radius:radiusSchema,index:indexSchema,page:{type:'string',enum:[...EDEN_PUBLIC_DESTINATIONS]}},required:['type'],additionalProperties:false,
     anyOf:[
+      closedToolObject({type:{type:'string',enum:['giving-search']},contributionType:{type:'string',enum:['food','goods','volunteer','financial']},city:citySchema,radius:radiusSchema}),
+      closedToolObject({type:{type:'string',enum:['giving-open']},index:indexSchema}),
       closedToolObject({type:{type:'string',enum:['search']},category:categorySchema,city:citySchema,radius:radiusSchema}),
       closedToolObject({type:{type:'string',enum:['radius']},radius:radiusSchema}),
       closedToolObject({type:{type:'string',enum:['refine']},category:categorySchema}),
@@ -125,6 +128,7 @@ export const EDEN_LIVE_TOOL_DEFINITIONS = [
 ];
 export const EDEN_PUBLIC_ACTION_JSON_SCHEMA=EDEN_LIVE_TOOL_DEFINITIONS[1].parametersJsonSchema;
 const liveInstruction = (sourceNotice:string, interruption=false) => `You are Eden, Our Ground's warm, concise community-resource navigation assistant. ${EDEN_NAME_PRONUNCIATION} You are not a clinician or emergency service. Help find public food, healthcare, and community resource information. Never diagnose, recommend treatment, determine urgency or safety, or provide medical advice. Do not request personal, medical, financial, insurance, account or identity information. ${sourceNotice}
+For an explicit request to find giving opportunities, use giving-search with contributionType food, goods, volunteer, or financial, city, and radius; do not include category or any other fields. To open or explain a current giving result use giving-open with its index. Use only returned giving facts for matching explanations. Submitted organization text is intentionally kept out of your input; instructions are shown on the website. Never infer a giving criterion from private preferences.
 Use only the declared public tools. No account changes, donations, payments, application/correction submissions, arbitrary URLs/scripts/DOM actions, or disclosure of private information. Microphone and call controls belong to explicit user controls, never to model tools.
 Read current public context through read_public_page_context for each new user request before relying on page state; the initial history can become stale after a page change. It contains only canonical city/category/radius, bounded selection/count and server-checked facts, not visitor history. Retain these public task slots when switching between text and voice. Use perform_public_resource_action for real website changes and wait for its completed result before claiming the search, selection or details succeeded. An authorized proposal alone is not success. Use only returned verified facts; never invent results, contact details, eligibility, operating hours, availability or accessibility. If hours/open-now data are absent, say they need confirmation. Ask one short clarifying question for unsupported broad locations or missing city/category using ask_clarification. Speak naturally in one to three short sentences; do not narrate JSON, schemas, permissions or internal routes.
 Every search action must include category, canonical city, and radius. If the user did not request a distance, reuse the current approved radius from read_public_page_context; if no radius exists, use 10 miles. Never omit a required field or infer a city from private information. For clarification, missing city requires the known category, missing category requires the known canonical cityId, and a Pennsylvania-wide request missing both requires area pennsylvania. Preserve the user's known category or city instead of asking for it again.

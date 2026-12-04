@@ -1,3 +1,4 @@
+import { handleOpportunities } from './opportunity-api.ts';
 import {publicApiRoute} from './api-route.ts';
 import { normalizeEdenCityId } from '../shared/eden-assistant.ts';
 import {DirectoryLocationError} from './directory-city.ts';
@@ -105,6 +106,7 @@ async function handleApiInternal(request: Request, deps: Dependencies,requestId:
     }
     const method = request.method.toUpperCase();
     if(path.startsWith('/locations/'))return await handleLocationSearch(request,path,deps.locations??createLocationSearch({env:{}}),deps.publicProtection);
+    if(path==='/opportunities'||path.startsWith('/opportunities/'))return await handleOpportunities(request,path,deps);
     if (path.startsWith('/org/')) return handleOrganization(request,path,deps.organizations);
     if (path.startsWith('/discovery/')) {
       if(method==='GET'&&path.startsWith('/discovery/places'))await deps.publicProtection?.admit('resolve',request);

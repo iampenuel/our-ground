@@ -144,3 +144,5 @@
 @media (prefers-reduced-motion: reduce) {
   .account-auth-form button:active, .account-claim-form button:active, .admin-decision-form button:active, .staff-form button:active { transform: none; }
 }
+
+.personal-saved{list-style:none;padding:0}.personal-saved li{display:flex;align-items:center;justify-content:space-between;gap:1rem;border-bottom:1px solid var(--og-line);padding:1rem 0}.personal-saved a{color:var(--og-green);text-underline-offset:.2em}#personalPreferences{max-width:44rem}#personalPreferences fieldset{border:0;padding:0;margin:0}#personalPreferences legend{font-weight:600;margin-bottom:.5rem}#personalPreferences .interest-row{display:flex;gap:.75rem;margin:.75rem 0}#personalPreferences .interest-row small{display:block}#personalPreferences input[type=checkbox]{width:1.2rem;height:1.2rem;flex:0 0 auto}#personalPreferences fieldset>label{min-height:44px}#personalWorkspace button{min-height:44px}@media(max-width:500px){.personal-saved li{align-items:start;flex-direction:column}}

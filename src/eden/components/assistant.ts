@@ -1,3 +1,4 @@
+import { edenGivingContext } from '../giving-bridge';
 import {mountHostedEden} from '../hosted-assistant.ts';
 import {edenLiveModelContext} from '../../../shared/eden-live.ts';
 import './assistant.css';
@@ -131,7 +132,7 @@ export function mountEdenAssistant(options:EdenAssistantOptions={}){
     if(directory&&base.synthetic&&['support','resource'].includes(base.page))return null;
     const ids=validateEdenAgentResourceIds(view.results.map(item=>item.id),directory);
     if(!ids)return null;
-    return validateEdenAgentContext({...base,synthetic:!directory,...(directory?{directory:'public'}:{}),resultCount:ids.length,resourceIds:ids,...(view.cityId?{cityId:view.cityId}:{}),...(view.selectedIndex?{selectedIndex:view.selectedIndex}:{}),searchState:view.loading,mapState:view.mapState});
+    return validateEdenAgentContext({...base,...(base.page==='give'&&edenGivingContext()?{giving:edenGivingContext()}:{}),synthetic:!directory,...(directory?{directory:'public'}:{}),resultCount:ids.length,resourceIds:ids,...(view.cityId?{cityId:view.cityId}:{}),...(view.selectedIndex?{selectedIndex:view.selectedIndex}:{}),searchState:view.loading,mapState:view.mapState});
   }
   function addUser(text:string){const row=document.createElement('div');row.className='eden-message command';row.setAttribute('aria-label','You');const p=document.createElement('p');p.textContent=text;row.append(p);log.append(row);trimLog(true);}
   function addReply(reply:EdenAgentReplyResponse){

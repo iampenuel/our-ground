@@ -89,3 +89,6 @@ main:focus { outline: none; }
 @media (forced-colors: active) {
   :focus-visible { outline-color: Highlight !important; }
 }
+
+/* Saving is available on public detail surfaces before account CSS is loaded. */
+.og-save-actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1rem; }

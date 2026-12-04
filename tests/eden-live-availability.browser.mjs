@@ -27,6 +27,7 @@ try{
     await page.route('**/eligibility',route=>route.fulfill({json:{eligible:true,denied:false}}));
     await page.route('**/api/v1/**',async route=>{
       const path=new URL(route.request().url()).pathname.split('/hosted/').at(-1);
+      if(path==='/api/v1/org/status')return route.fulfill({json:{configured:false,features:{personal:false}}});
       requests.push(path);
       if(path==='session')return route.fulfill({json:{sessionToken:'s'.repeat(43),expiresAt:new Date(Date.now()+600000).toISOString()}});
       if(path==='end')return route.fulfill({json:{ended:true}});

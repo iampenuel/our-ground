@@ -57,6 +57,15 @@ export async function inspectDatabase(sql) {
   if(withdrawal.withdraw || withdrawal.release)problems.push('Runtime role can manage privacy withdrawals');
   const [reference] = await sql`select has_function_privilege('our_ground_api','app_private.geographic_reference_find(text,text,integer)','EXECUTE') as search,has_function_privilege('our_ground_api','app_private.geographic_reference_import_batch(uuid,jsonb)','EXECUTE') as importer,has_function_privilege('our_ground_api','app_private.geographic_reference_normalize(text)','EXECUTE') as normalize`;
   if(!reference.search || reference.importer || reference.normalize)problems.push('Unexpected canonical geographic reference function grants');
+  const v2Tables = ['personal_preferences','personal_saves','personal_notifications','account_closures','community_opportunities','opportunity_history','opportunity_reports'];
+  if (tables.some(t=>t.tablename==='personal_preferences')) {
+    for (const table of v2Tables) {
+      const row=policyRows.find(r=>r.relname===table);
+      if(!row?.relrowsecurity || row.writable || row.readable) problems.push('V2 private table is not protected: '+table);
+    }
+    const [v2]=await sql`select has_function_privilege('our_ground_api','app_private.personal_request(uuid,text,jsonb,uuid,text)','EXECUTE') as personal,has_function_privilege('our_ground_api','app_private.opportunity_request(uuid,text,jsonb,uuid,text)','EXECUTE') as opportunity,has_function_privilege('our_ground_api','app_private.opportunity_safe_url(text)','EXECUTE') as helper,has_table_privilege('our_ground_api','app_private.public_opportunities','SELECT') as discovery`;
+    if(!v2.personal || !v2.opportunity || v2.helper || !v2.discovery) problems.push('Unexpected V2 function grants');
+  }
   const indexes = await sql`select indexname,indexdef from pg_indexes where schemaname='app_private'`;
   if (!indexes.some(i=>i.indexdef.includes('USING gist (point)'))) problems.push('Missing geographic search index');
   if(!indexes.some(i=>i.indexname==='geographic_reference_names_trgm_idx' && i.indexdef.includes('gist_trgm_ops')))problems.push('Missing geographic name similarity index');

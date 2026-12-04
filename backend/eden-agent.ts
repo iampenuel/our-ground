@@ -1,3 +1,5 @@
+import { createEdenGiving } from './eden-giving.ts';
+import { edenLiveModelContext } from '../shared/eden-live.ts';
 import { createEdenDirectory, directoryModelFacts } from './eden-directory.ts';
 import type { DirectoryCityLookup } from './directory-city.ts';
 import { GoogleGenAI } from '@google/genai';
@@ -22,6 +24,14 @@ export interface EdenHostedTurnStore {
 }
 export type EdenAgentOptions = { hostedTurns?: EdenHostedTurnStore; repository?: EdenAgentRepository; directoryCity?: DirectoryCityLookup; now?: () => number; create?: (payload: EdenModelRequest, signal: AbortSignal) => Promise<unknown> };
 export const EDEN_AGENT_TURN_TTL_MS = 120_000;
+/** Narrow new typed giving intents to their closed tool variant. Live retains its full action union. */
+export function edenAgentActionSchema(goal:string):Record<string,unknown> {
+ const schema=EDEN_LIVE_TOOL_DEFINITIONS.find(tool=>tool.name==='perform_public_resource_action')!.parametersJsonSchema;
+ const type=goal==='find-opportunities'?'giving-search':goal==='inspect-opportunity'?'giving-open':null;
+ const variant=type?schema.anyOf!.find(branch=>(branch.properties.type as {enum:string[]}).enum.includes(type)):schema;
+ if(!variant)throw new Error('Missing reviewed public action schema.');
+ return structuredClone(variant);
+}
 export const EDEN_AGENT_ACTION_TOOL = 'perform_public_resource_action';
 export const EDEN_AGENT_REPLY_TOOL = 'compose_verified_reply';
 export const EDEN_AGENT_CLARIFICATION_TOOL = 'ask_clarification';
@@ -34,6 +44,8 @@ const known = {
 } as const;
 const centers: Partial<Record<EdenCityId, [number, number]>> = { 'harrisburg-pa': [40.2732, -76.8867], 'philadelphia-pa': [39.9526, -75.1636] };
 const outcomeMessages: Record<EdenAction['type'], string> = {
+  'giving-search': 'Your reviewed giving search is ready.',
+  'giving-open': 'The current contribution instructions are open.',
   search: 'Your search is ready.',
   radius: 'The search distance has been updated.',
   details: 'The listing details are open.',
@@ -212,6 +224,7 @@ export function createEdenAgent(environment: Record<string, string | undefined>,
     && env.DATABASE_URL && options.repository && options.directoryCity ? createEdenDirectory(options.repository,options.directoryCity) : undefined;
   const status = () => ({ available: providerStatus().available && Boolean(options.repository) &&
     (Boolean(directory) || env.BACKEND_DATA_MODE === 'demo' && env.ALLOW_DEMO_DATA === 'true'), dataKind: directory ? 'public_directory' as const : 'fictional_demo' as const });
+  const givingService = createEdenGiving(env, options.directoryCity);
   const modeMatches = (context:EdenAgentContext) => Boolean(directory) === (context.directory === 'public');
   const dataFact = () => ({ id: 'data-kind', text: directory ? 'These are public directory listings, not independently verified operating services.' : 'These records are fictional demonstration data, not real services.' });
   const hoursFact = () => ({ id:'hours-unverified',text:directory ? 'Published hours do not establish whether this service is open now. Confirm hours and eligibility with the provider.' : 'These fictional listing hours cannot establish whether a real service is open now. Confirm current hours, time zone and availability directly with the provider.' });
@@ -343,6 +356,7 @@ export function createEdenAgent(environment: Record<string, string | undefined>,
       if (!status().available) throw new EdenProviderError('EDEN_DISABLED', 403);
       const context = validateEdenAgentContext(value);
       if (!context || !modeMatches(context)) throw new EdenProviderError('EDEN_LIVE_INVALID_CONTEXT', 422);
+      if(context.giving) return {context,facts:await givingService.inspect(context.giving)};
       const query = displayedQuery(context);
       const {ids:actual,total} = await snapshot(query);
       if (!same(actual, context.resourceIds)) throw new EdenProviderError('EDEN_AGENT_CONTEXT_CHANGED', 409);
@@ -360,6 +374,7 @@ export function createEdenAgent(environment: Record<string, string | undefined>,
       if (!action || !context || !modeMatches(context) || (action.type === 'search' && (!action.city || !action.radius))
         || (['radius', 'refine', 'details', 'select', 'read-results', 'clear-filters','read-hours','show-map'].includes(action.type) && !displayedQuery(context))
         || ((action.type === 'details' || action.type === 'select'||action.type==='read-hours') && action.index > context.resultCount)) throw new EdenProviderError('EDEN_LIVE_INVALID_ACTION', 422);
+      if(action.type==='giving-search'||action.type==='giving-open'){await givingService.prepare(action,context.giving);return {action,context};}
       const beforeQuery = displayedQuery(context);
       if (action.type !== 'clear-filters' && !same(await idsFor(beforeQuery), context.resourceIds)) throw new EdenProviderError('EDEN_AGENT_CONTEXT_CHANGED', 409);
       if(directory&&action.type==='search')await options.directoryCity!(action.city!);
@@ -371,6 +386,7 @@ export function createEdenAgent(environment: Record<string, string | undefined>,
       const context = validateEdenAgentContext(value);
       if (!context || !modeMatches(context)) throw new EdenProviderError('EDEN_LIVE_INVALID_CONTEXT', 422);
       if (outcome === 'failed') return { outcome, context, facts: [{ id: 'outcome', text: 'That action could not be completed.' }] };
+      if(action.type==='giving-search'||action.type==='giving-open'){if(context.page!=='give')throw new EdenProviderError('EDEN_AGENT_RESULT_UNCONFIRMED',409);return {outcome,context,facts:await givingService.reconcile(action,before.giving,context.giving)};}
       const query = queryFor(action, before), {ids:actual,total} = await snapshot(query);
       if (directory) confirmDirectoryAction(action,before,context,query,actual);
       if(outcome==='done'&&action.type==='navigate-public'&&context.page!==action.page)throw new EdenProviderError('EDEN_AGENT_RESULT_UNCONFIRMED',409);
@@ -409,6 +425,8 @@ export function createEdenAgent(environment: Record<string, string | undefined>,
         return validated;
       }
       if(directory&&request.intent.goal==='find-resources')await options.directoryCity!(request.intent.cityId);
+      if(request.intent.goal==='find-opportunities')await givingService.prepare({type:'giving-search',city:request.intent.cityId,contributionType:request.intent.contributionType,radius:request.intent.radius},request.context.giving);
+      if(request.intent.goal==='inspect-opportunity')await givingService.prepare({type:'giving-open',index:request.intent.ordinal},request.context.giving);
       const contextQuery = displayedQuery(request.context);
       // Clearing a local text filter can legitimately start with a filtered
       // subset (including zero rows). Validate the fresh target query below;
@@ -417,14 +435,14 @@ export function createEdenAgent(environment: Record<string, string | undefined>,
         const actual = await idsFor(contextQuery);
         if (!same(projectVisibleIds(actual,request.context), request.context.resourceIds)) throw new EdenProviderError('EDEN_AGENT_CONTEXT_CHANGED', 409);
       }
-      const { resourceIds: _ids, ...pageContext } = request.context;
+      const {resourceIds:_ids,...pageContext} = edenLiveModelContext(request.context) as Record<string,unknown>;
       const args = object(await invoke({ semantic_request: request.intent, page_context: pageContext },
-        'You are Eden, Our Ground’s AI resource agent. Interpret semantic_request together with the current page context, then choose the appropriate public application tool action. This is an actual tool proposal, not an echo of a supplied action. find-resources requires search with the requested category and city; select a sensible radius from 5,10,25,50 if none was requested. adjust-distance requires radius and retains the existing city/category. inspect-resource requires details for details view or select for map view at the requested ordinal. change-category requires refine. explain-page, platform-guidance and giving-guidance require read-page; platform-guidance explains the platform mission and capabilities; giving-guidance explains the verified giving facts and offers navigation without executing it. navigate-public requires navigate-public with the requested page enum; check-open-now requires read-hours with the requested ordinal as index and never an open-now assertion. Other goals map to the corresponding safe public action. Function arguments MUST be an object with ONLY the root key action, containing the selected action object: {"action":{"type":"radius","radius":10}} is the argument shape for a ten-mile distance request. Never return a bare action as the arguments. Include only fields for the selected action: search has type/category/city/radius; radius has type/radius and MUST NOT repeat the retained city or category; details, select and read-hours have type/index; navigate-public has type/page; refine has type/category; all remaining actions have type only. Never include unused fields or nulls. Never change accounts, donate, submit applications, invent resources or give medical advice. Return only the function call. Do not claim the action has succeeded: the application has not executed it yet.',
+        'You are Eden, Our Ground’s AI resource agent. Interpret semantic_request together with the current page context, then choose the appropriate public application tool action. This is an actual tool proposal, not an echo of a supplied action. find-opportunities requires giving-search with the exact contributionType, cityId as city, and radius. inspect-opportunity requires giving-open with ordinal as index. These are reviewed public giving results; never a payment action. find-resources requires search with the requested category and city; select a sensible radius from 5,10,25,50 if none was requested. adjust-distance requires radius and retains the existing city/category. inspect-resource requires details for details view or select for map view at the requested ordinal. change-category requires refine. explain-page, platform-guidance and giving-guidance require read-page; platform-guidance explains the platform mission and capabilities; giving-guidance explains the verified giving facts and offers navigation without executing it. navigate-public requires navigate-public with the requested page enum; check-open-now requires read-hours with the requested ordinal as index and never an open-now assertion. Other goals map to the corresponding safe public action. Function arguments MUST be an object with ONLY the root key action, containing the selected action object: {"action":{"type":"radius","radius":10}} is the argument shape for a ten-mile distance request. Never return a bare action as the arguments. Include only fields for the selected action: giving-search has type/contributionType/city/radius and MUST NOT include category; giving-open has type/index; search has type/category/city/radius; radius has type/radius and MUST NOT repeat the retained city or category; details, select and read-hours have type/index; navigate-public has type/page; refine has type/category; all remaining actions have type only. Never include unused fields or nulls. Never change accounts, donate, submit applications, invent resources or give medical advice. Return only the function call. Do not claim the action has succeeded: the application has not executed it yet.',
         EDEN_AGENT_ACTION_TOOL, { type: 'object', additionalProperties: false, required: ['action'], properties: {
           // Share the already reviewed, closed per-action variants with Live.
           // The typed protocol retains its root action wrapper and independent
           // semantic-request validation after the real model chooses an action.
-          action: structuredClone(EDEN_LIVE_TOOL_DEFINITIONS.find(tool => tool.name === EDEN_AGENT_ACTION_TOOL)!.parametersJsonSchema),
+          action: edenAgentActionSchema(request.intent.goal),
         } }, active.signal));
       if (!args || Object.keys(args).length !== 1) throw new EdenProviderError('EDEN_INVALID_AGENT_ACTION', 502, 'choice');
       const action = validateEdenAgentAction(args.action, request.intent, request.context);
@@ -448,6 +466,12 @@ export function createEdenAgent(environment: Record<string, string | undefined>,
       try {
       active.signal.throwIfAborted();
       pending.delete(key); // One shot, including mismatches and provider failures.
+      if(item.action.type==='giving-search'||item.action.type==='giving-open'){
+        if(result.outcome==='failed')return {engine:'gemini',reply:'That giving action could not be completed. Please use the Give Support filters.',sources:[],phrase:'unavailable'};
+        if(result.context?.page!=='give')throw new EdenProviderError('EDEN_AGENT_RESULT_UNCONFIRMED',409);
+        const facts=await givingService.reconcile(item.action,item.request.context.giving,result.context.giving);
+        return {engine:'gemini',reply:facts.map(f=>f.text).join(' '),sources:facts,phrase:'search_ready'};
+      }
       const {ids:serverIds,total} = await snapshot(directory && result.outcome === 'failed' ? undefined : item.query);
       const currentIds=directory && result.context?.filtered ? projectVisibleIds(serverIds,result.context) : serverIds;
       if ((item.expectedIds && !same(currentIds, item.expectedIds)) || (result.outcome === 'done' && !same(result.resourceIds, currentIds)) || (result.outcome === 'failed' && result.resourceIds.length)) throw new EdenProviderError('EDEN_AGENT_RESULT_UNCONFIRMED', 409);

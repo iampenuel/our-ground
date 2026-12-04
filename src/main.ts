@@ -1,4 +1,6 @@
 import './design-tokens.css';
+import { initializeWebApp } from './web-app';
+initializeWebApp();
 import { initializeSiteNavigation } from './navigation';
 import { edenPublicPagePolicy } from './eden/public-page-policy.ts';
 

@@ -15,7 +15,7 @@ function db(): ReturnType<typeof postgres> {
   return client;
 }
 let queue: Promise<void> = Promise.resolve();
-function query(text: string, args: unknown[] = []) {
+export function publicDatabaseQuery(text: string, args: unknown[] = []) {
   // Every SQL string below is static. Values are bound as $1, $2, ... parameters.
   // Serialize submissions: Postgres.js pipelining is incompatible with Supavisor transaction mode.
   const result = queue.then(async () => {
@@ -36,7 +36,7 @@ const joins = [
 export async function closeDatabase() { await client?.end(); client = undefined; }
 export class PostgresRepository implements Repository {
   async search(input: { lat: number; lng: number; radiusMiles: number; category: Category | null; keyword?: string; page: number; pageSize: number; allowDemo: boolean; demoOnly?: boolean }) {
-    const result = await query('select app_private.public_resource_search($1,$2,$3,$4,$5,$6,$7,$8,$9) as result',
+    const result = await publicDatabaseQuery('select app_private.public_resource_search($1,$2,$3,$4,$5,$6,$7,$8,$9) as result',
       [input.lat,input.lng,input.radiusMiles,input.category,input.keyword??'',input.page,input.pageSize,input.allowDemo,input.demoOnly??false]);
     const data=result[0]?.result as { total:number; items:Array<Record<string,any>> } | undefined;
     if (!data || !Number.isSafeInteger(data.total) || data.total < 0 || !Array.isArray(data.items)) throw new UnavailableError('DIRECTORY_QUERY_UNAVAILABLE','The directory could not confirm these search results.');
@@ -60,7 +60,7 @@ export class PostgresRepository implements Repository {
     };
   }
   async detail(id: string, allowDemo: boolean) {
-    const rows = await query([
+    const rows = await publicDatabaseQuery([
       "select s.*, (select to_jsonb(p)-'service_id' from app_private.public_resource_provenance p where p.service_id=s.id) as provenance, (s.is_demo or l.is_demo or o.is_demo) as aggregate_is_demo, o.id as organization_id, o.name as organization_name, l.city, l.state, l.street_address,",
       'extensions.ST_Y(l.point::extensions.geometry)::float8 as latitude,',
       'extensions.ST_X(l.point::extensions.geometry)::float8 as longitude,',
@@ -71,7 +71,7 @@ export class PostgresRepository implements Repository {
     ].join(' '), [id, 'published', allowDemo]);
     const r = rows[0];
     if (!r) return null;
-    const hours = await query(
+    const hours = await publicDatabaseQuery(
       'select weekday, opens_at::text, closes_at::text, notes from app_private.public_opening_hours where service_id = $1 order by weekday, opens_at',
       [id]);
     const directions = r.aggregate_is_demo ? null : 'https://www.google.com/maps/dir/?api=1&destination=' + r.latitude + ',' + r.longitude;
@@ -91,7 +91,7 @@ export class PostgresRepository implements Repository {
     };
   }
   async createReport(input: { serviceId: string; reasonCode: string; description: string | null; allowDemo: boolean }) {
-    const rows=await query('select app_private.public_correction_insert($1::uuid,$2::text,$3::text,$4::boolean) as id',[input.serviceId,input.reasonCode,input.description,input.allowDemo]);
+    const rows=await publicDatabaseQuery('select app_private.public_correction_insert($1::uuid,$2::text,$3::text,$4::boolean) as id',[input.serviceId,input.reasonCode,input.description,input.allowDemo]);
     return rows[0]?.id??null;
   }
   // Legacy account access has no verified request/session context. The API now
