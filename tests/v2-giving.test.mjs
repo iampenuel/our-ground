@@ -49,3 +49,14 @@ test('contribution URLs and expiry do not permit personal payment handles or uns
   const document={type:'financial',category:'general_fund',title:'General support',description:'Current organization need.',instructions:'Check official acceptance instructions.',requirements:'',restrictions:'',contribution_url:'https://community.org/give',starts_at:null,expires_at:new Date(Date.now()+86400000).toISOString()};
   assert(validOpportunityDocument(document));assert(!validOpportunityDocument({...document,contribution_url:null}));assert(!validOpportunityDocument({...document,expires_at:new Date(0).toISOString()}));
 });
+
+import {handleOpportunities} from '../backend/opportunity-api.ts';
+test('hosted giving filters accept exact Vercel routing metadata and reject conflicting or extra selectors',async()=>{
+ const calls=[],deps={organizations:{features:{opportunities:true},candidateOrigin:'https://candidate.vercel.app'},resolvePlace:async()=>({latitude:40.27,longitude:-76.88})};
+ const query=async(sql,args)=>{calls.push(args);return[{result:{items:[],total:0,page:1}}];};
+ const get=url=>handleOpportunities(new Request(url),'/opportunities',deps,query);
+ assert.equal((await get('https://candidate.vercel.app/api/index?path=opportunities&type=food&location=Harrisburg&radius=10&page=1')).status,200);
+ assert.deepEqual(calls[0],[40.27,-76.88,10,'food',null,1]);
+ for(const suffix of ['path=org/admin','path=opportunities&path=opportunities','unexpected=1'])assert.equal((await get('https://candidate.vercel.app/api/v1/opportunities?'+suffix)).status,422);
+ assert.equal(calls.length,1);
+});

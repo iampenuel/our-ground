@@ -7,7 +7,7 @@ export async function protectRecoveryOrigin(target, origin, token, onFailure=()=
   await target.route(origin+'/**',async route=>{
     if(new URL(route.request().url()).origin!==origin)throw Error('Unexpected recovery origin.');
     try {
-      const response=await route.fetch({maxRedirects:0,headers:{...route.request().headers(),'x-vercel-trusted-oidc-idp-token':token}});
+      const response=await route.fetch({maxRedirects:0,headers:{...await route.request().allHeaders(),'x-vercel-trusted-oidc-idp-token':token}});
       await route.fulfill({response});
     } catch(error) {
       // Playwright includes request headers in transport errors. Never emit

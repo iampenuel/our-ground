@@ -46,4 +46,7 @@ test('personal API binds the verified actor and keeps organization routes closed
  assert.equal((await send('/org/admin')).status,403);
  assert.equal((await send('/org/personal/save','POST',{id,kind:'resource',user_id:'someone-else'})).status,422);
  assert.equal((await handleOrganization(new Request('https://ourground.vercel.app/api/v1/org/personal'),'/org/personal',deps)).status,404);
+ deps.features.management=true;deps.features.opportunities=true;
+ const hosted=await handleOrganization(new Request('https://candidate.vercel.app/api/index?path=org/opportunities&page=2',{headers:{authorization:'Bearer fixture'}}),'/org/opportunities',deps);
+ assert.equal(hosted.status,200);assert.equal(calls.at(-1).action,'opportunity.list');assert.deepEqual(calls.at(-1).input,{page:2});
 });

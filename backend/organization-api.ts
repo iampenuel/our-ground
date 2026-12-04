@@ -1,3 +1,4 @@
+import { publicApiQuery } from './api-route.ts';
 import { validOpportunityDocument, opportunityUrl } from '../shared/opportunities.ts';
 import { validPreferences } from '../shared/personal-account.ts';
 import { validSaveKind } from '../shared/account-intent.ts';
@@ -110,7 +111,7 @@ export async function handleOrganization(request:Request,path:string,deps?:Organ
    const admin=path.startsWith('/org/admin/');
    if(!f?.opportunities||!(admin?f.review:f.management))fail(403,'OPPORTUNITIES_DISABLED','This opportunity workflow is not enabled.');
    if(method==='GET'&&['/org/opportunities','/org/admin/opportunities'].includes(path)){
-    const query=new URL(request.url).searchParams, page=Number(query.get('page')??1);
+    const query=publicApiQuery(new URL(request.url)), page=Number(query.get('page')??1);
     if([...query.keys()].some(k=>k!=='page')||!Number.isInteger(page)||page<1||page>1000)fail(422,'VALIDATION_ERROR','Choose a valid workspace page.');
     return finish(await command(admin?'opportunity.admin.queue':'opportunity.list',{page}));
    }
