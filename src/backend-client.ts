@@ -67,12 +67,20 @@ export async function finishAuthCallback(): Promise<AccountIntent | void> {
   window.sessionStorage.removeItem(pendingGoogleKey);
   let code:string|null;
   try { code=googleCallbackCode(url,pending,isGoogleSignInConfigured()); }
-  catch { throw new Error('This sign-in request is invalid, expired, or was opened in another browser. Start sign-in again.'); }
+  catch {
+    // Only restore the local, bounded organization intent on a failed callback.
+    if (callback && pending?.origin === url.origin && pending.requestAccess === true
+      && Date.now() >= pending.startedAt && Date.now() - pending.startedAt < 300000)
+      window.history.replaceState(null, '', '/account?intent=request');
+    if (url.searchParams.get('error') === 'access_denied' || new URLSearchParams(url.hash.slice(1)).get('error') === 'access_denied')
+      throw new Error('Google sign-in was canceled. You can try again or continue as a guest.');
+    throw new Error('This sign-in request is invalid, expired, or was opened in another browser. Start sign-in again.');
+  }
   if(!code)return;
+  if (pending?.requestAccess === true) window.history.replaceState(null, '', '/account?intent=request');
   try {
     const {data, error} = await authClient().auth.exchangeCodeForSession(code, pending?.flowId ? {flowId:pending.flowId} : undefined);
     if (error || !data.session) throw new Error('Missing session');
-    if (pending?.requestAccess === true) window.history.replaceState(null, '', '/account?intent=request');
     return validateAccountIntent(pending?.intent) ?? { destination: pending?.requestAccess ? '/account?intent=request' : '/account' };
   }
   catch { throw new Error('This sign-in request is invalid or expired. Start sign-in again.'); }

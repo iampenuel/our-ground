@@ -8,9 +8,52 @@
 .interest-row input{width:1.15rem;height:1.15rem;margin-top:.2rem;accent-color:var(--og-green-deep)}
 .interest-row small{display:block;color:var(--og-muted);font-size:.875rem}
 .og-focused-dialog :focus-visible{outline:3px solid var(--og-blue);outline-offset:3px}
-.account-signin-background{position:fixed;inset:0;background:center/cover url('/images/our-ground/hero-courtyard-realistic-desktop.webp');pointer-events:none;z-index:1}
 .google-signin{display:inline-flex;align-items:center;justify-content:center;gap:10px;background:white!important;color:#1f1f1f!important;border:1px solid #747775!important;font:500 14px/20px Roboto,Arial,sans-serif!important;padding:10px 12px!important;min-height:44px}
 @media(prefers-reduced-transparency:reduce){.og-focused-dialog::backdrop{background:#e4e5e1;backdrop-filter:none}}
 @media(forced-colors:active){.og-focused-dialog{border:2px solid CanvasText}}
 
 .google-signin img{display:block;width:20px;height:20px;flex:none}
+
+html:has(.og-focused-dialog[open]) { overflow:hidden; }
+.account-entry {
+  position:fixed;
+  inset:0;
+  z-index:100;
+  isolation:isolate;
+  display:grid;
+  place-items:center;
+  overflow:hidden;
+  background:var(--og-paper);
+}
+.account-entry::after { content:''; position:absolute; inset:0; background:rgb(23 29 25 / .24); }
+.entry-loading { z-index:1; padding:1rem 1.5rem; border-radius:10px; background:var(--og-paper); color:var(--og-ink); }
+.account-entry-dialog::backdrop { background:transparent; backdrop-filter:none; }
+.account-entry-dialog {
+  --entry-inline:max(1.25rem,env(safe-area-inset-left),env(safe-area-inset-right));
+  --entry-block:max(1rem,env(safe-area-inset-top),env(safe-area-inset-bottom));
+  width:min(26.25rem,calc(100% - 2 * var(--entry-inline)));
+  max-height:calc(100dvh - 2 * var(--entry-block));
+  padding:clamp(1.25rem,5.5vw,1.875rem);
+  border-color:#d6d8d1;
+  box-shadow:0 8px 28px #171d192e;
+  font-size:.9375rem;
+  line-height:1.5;
+  overflow-wrap:anywhere;
+}
+.account-entry-dialog h2 { margin:.625rem 0 .5rem; letter-spacing:-.035em; line-height:1.125; }
+.account-entry-dialog h2:focus { outline:none; }
+.account-entry-dialog p { margin:0; }
+.account-entry-dialog .dialog-actions { display:grid; gap:.5rem; margin:1.125rem 0 .75rem; }
+.account-entry-dialog .dialog-actions button { justify-content:center; min-width:0; padding:.625rem .75rem; font-size:.875rem; }
+.account-entry-dialog .search-button { background:var(--og-green-deep); color:white; }
+.account-entry-dialog .entry-note, .entry-policies { font-size:.8125rem; color:var(--og-muted); }
+.entry-policies { display:flex; align-items:center; gap:.25rem; }
+.entry-policies a { display:inline-flex; align-items:center; min-height:44px; min-width:44px; color:inherit; text-underline-offset:.18em; }
+.account-entry-dialog [role=status]:not(:empty) { margin-top:.75rem; }
+.account-entry-dialog fieldset { border:0; padding:0; margin:.875rem 0; min-width:0; }
+.account-entry-dialog .interest-row { margin:.5rem 0; padding:.625rem .75rem; }
+.account-entry-dialog .interest-row input { flex:none; }
+@media(prefers-contrast:more), (prefers-reduced-transparency:reduce) {
+  .account-entry-dialog { box-shadow:none; border-color:var(--og-muted); }
+}
+@media(forced-colors:active) { .account-entry::after { display:none; } }

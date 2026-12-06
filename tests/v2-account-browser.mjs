@@ -29,6 +29,17 @@ try {
     await mkdir(evidence,{recursive:true});
     await page.screenshot({path:join(evidence,name+'.png')});
   }
+  async function captureViewports(name) {
+    if (!evidence) return;
+    const original=page.viewportSize();
+    for (const [width,height] of [[320,568],[390,844],[768,1024],[1440,900]]) {
+      await page.setViewportSize({width,height});
+      await page.evaluate(async()=>{await document.fonts.ready; await Promise.all([...document.images].filter(i=>i.loading!=='lazy').map(i=>i.decode().catch(()=>{})));});
+      assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+      await screenshot(name+'-'+width);
+    }
+    await page.setViewportSize(original);
+  }
   const user = {id:'aaaa0000-0000-4000-8000-000000000001',email:'reviewer@example.invalid',
     email_confirmed_at:'2026-01-02T00:00:00Z',created_at:'2026-01-02T00:00:00Z',aud:'authenticated'};
   const enc = value => Buffer.from(JSON.stringify(value)).toString('base64url');
@@ -53,7 +64,7 @@ try {
   const personal = new Map();
   const empty = () => ({preferences:null,saved:[],notifications:[]});
   const personalFor = principal => {if(!personal.has(principal.id))personal.set(principal.id,empty());return personal.get(principal.id);};
-  let administrator = false;
+  let administrator = false, cancelGoogle = false, failPreferences = false, assigned = false;
   let challenge, exchanges = 0, refreshes = 0, loads = 0, appLogout = 0, providerLogout = 0;
   await context.route(provider+'/**',async route => {
     const url = new URL(route.request().url());
@@ -61,6 +72,10 @@ try {
       assert.equal(url.searchParams.get('provider'),'google');
       assert.equal(url.searchParams.get('code_challenge_method'),'s256');
       assert.equal(url.searchParams.get('redirect_to'),origin+'/auth/callback');
+      if (cancelGoogle) {
+        cancelGoogle = false;
+        return route.fulfill({status:302,headers:{location:origin+'/auth/callback?error=access_denied'}});
+      }
       challenge = url.searchParams.get('code_challenge');
       return route.fulfill({status:302,headers:{location:origin+'/auth/callback?code=synthetic_single_use_code'}});
     }
@@ -99,7 +114,12 @@ try {
     if(path.endsWith('/opportunities/status'))return route.fulfill({json:{enabled:true}});
     if(path.includes('/org/personal')){
       const {principal}=bearer(route),data=personalFor(principal),body=route.request().method==='GET'?{}:route.request().postDataJSON();
-      if(path.endsWith('/preferences')){data.preferences=body;return route.fulfill({json:{ok:true}});}
+      if(path.endsWith('/preferences')){
+        if (failPreferences) {
+          failPreferences=false;
+          return route.fulfill({status:503,json:{error:{code:'UNAVAILABLE',message:'Preferences temporarily unavailable.'}}});
+        }
+        data.preferences=body;return route.fulfill({json:{ok:true}});}
       if(path.endsWith('/save')){if(!data.saved.some(x=>x.id===body.id&&x.kind===body.kind))data.saved.push({...body,title:'Synthetic saved reference',available:true,href:'/give'});return route.fulfill({json:{ok:true}});}
       if(path.endsWith('/remove')){data.saved=data.saved.filter(x=>x.id!==body.id||x.kind!==body.kind);return route.fulfill({json:{ok:true}});}
       if(path.endsWith('/read'))return route.fulfill({json:{ok:true}});
@@ -113,7 +133,10 @@ try {
       const {jwt,principal}=bearer(route);
       accountReads.add(jwt);loads++;
       return route.fulfill({json:{id:principal.id,role:administrator&&principal===user?'admin':'user',organizations:[],
-        claims:principal===user?claims:[],listings:[],revisions:[]}});
+        claims:principal===user?claims:[],listings:assigned&&principal===user?[{
+          id:resourceFixture.id, organization_name:'Synthetic local organization', title:'Synthetic resource',
+          site_name:'Local fixture site', city:'Harrisburg', state:'PA', status:'active', version:1
+        }]:[],revisions:[]}});
     }
     if (path.endsWith('/org/claims')) {
       assert.equal(route.request().method(),'POST');
@@ -133,10 +156,61 @@ try {
     }
     return route.fulfill({json:{}});
   });
+  await page.goto(origin+'/give');
+  await page.goto(origin+'/account',{referer:origin+'/give'});
+  await page.getByRole('button',{name:'Continue as guest'}).click();
+  await page.waitForURL(origin+'/give');
+  await page.goto(origin+'/account?intent=request');
+  await page.getByRole('button',{name:'Continue as guest'}).waitFor();
+  await page.keyboard.press('Escape');
+  await page.waitForURL(origin+'/organizations');
   await page.goto(origin+'/account?intent=request');
   await page.getByRole('button',{name:'Continue with Google'}).waitFor();
   await accessibility(page,'.og-focused-dialog');
+  await captureViewports('signin');
   await screenshot('local-synthetic-organization-sign-in');
+  const preview=page.locator('.account-entry .preview');
+  assert(await preview.evaluate(e=>e.inert && e.getAttribute('aria-hidden')==='true' && getComputedStyle(e).filter==='blur(15px)'));
+  assert.equal(await preview.locator('a,button,input,iframe,script').count(),0);
+  assert(await page.locator('#app').isHidden());
+  assert.equal(await page.locator('.eden-launch').count(),0);
+  await page.setViewportSize({width:640,height:450});
+  await page.evaluate(()=>document.documentElement.style.zoom='2');
+  const bounds=await page.locator('dialog').boundingBox();
+  assert(bounds.x>=0 && bounds.x+bounds.width<=641);
+  await page.evaluate(()=>document.documentElement.style.zoom='1');
+  await page.setViewportSize({width:1280,height:900});
+  const media=await context.newCDPSession(page);
+  await media.send('Emulation.setEmulatedMedia',{features:[
+    {name:'prefers-reduced-transparency',value:'reduce'},
+    {name:'prefers-reduced-motion',value:'reduce'},
+    {name:'prefers-contrast',value:'more'}
+  ]});
+  assert(await page.locator('dialog').evaluate(d=>getComputedStyle(d).boxShadow==='none'));
+  await accessibility(page,'.og-focused-dialog');
+  await media.send('Emulation.setEmulatedMedia',{features:[]});
+  await media.detach();
+  // Simulate session storage becoming unavailable during OAuth initiation.
+  await page.evaluate(()=>{
+    const original=Storage.prototype.setItem;
+    Storage.prototype.setItem=function(key,value){
+      if(key==='ourground.google.pkce.pending'){
+        Storage.prototype.setItem=original;
+        throw new Error('Storage unavailable');
+      }
+      return original.call(this,key,value);
+    };
+    const button=document.querySelector('#dialogGoogle');
+    button.click();button.click();
+  });
+  await page.locator('#dialogSignInStatus').filter({hasText:/could not be started/}).waitFor();
+  assert(await page.getByRole('button',{name:'Continue with Google'}).isEnabled());
+  assert.equal(await page.locator('dialog[open]').count(),1);
+  cancelGoogle=true;
+  await page.getByRole('button',{name:'Continue with Google'}).click();
+  await page.locator('#dialogSignInStatus').filter({hasText:/canceled/}).waitFor();
+  assert.equal(page.url(),origin+'/account?intent=request');
+  assert.equal(await page.locator('dialog[open]').count(),1);
   await page.getByRole('button',{name:'Continue with Google'}).click();
   await page.locator('#accountWorkspace').waitFor();
   assert.equal(exchanges,1);
@@ -160,6 +234,8 @@ try {
   await page.getByText('No saved resources yet.',{exact:false}).waitFor();
   assert.equal(personalFor(user).saved.length,0);
   await accessibility(page,'#personalWorkspace');
+  await page.evaluate(()=>window.scrollTo(0,0));
+  await captureViewports('my-account');
   await screenshot('v2-personal-workspace');
   for(const width of [390,768,1280]){await page.setViewportSize({width,height:900});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await screenshot('v2-account-'+width);}
   await page.setViewportSize({width:1280,height:900});
@@ -186,6 +262,8 @@ try {
   await page.locator('#accountStatus').filter({hasText:/pending review/}).waitFor();
   assert(await page.locator('#adminLink').isHidden());
   assert.equal(await page.locator('#serviceList a').count(),0);
+  await page.locator('#requestsTitle').evaluate(el=>el.scrollIntoView());
+  await captureViewports('organization-access');
   await screenshot('local-synthetic-organization-pending');
   await page.goto(origin+'/account/administration');
   await page.getByText('Administrator access is required.').waitFor();
@@ -219,7 +297,7 @@ try {
   assert(await page.locator('#accountWorkspace').isHidden());
   assert.equal(appLogout,1); assert.equal(providerLogout,1);
   await page.goto(origin+'/auth/callback?code=synthetic_replay_code&next=https://example.invalid');
-  await page.locator('#accountStatus[data-state=error]').waitFor();
+  await page.locator('#dialogSignInStatus').filter({hasText:/invalid|expired/}).waitFor();
   assert.equal(page.url(),origin+'/account');
   assert.equal(exchanges,1,'rejected callback never exchanges a code');
   personal.delete(user.id);
@@ -227,9 +305,15 @@ try {
   await page.getByRole('button',{name:'Continue with Google'}).click();
   await page.getByRole('dialog',{name:'Make Our Ground yours.'}).waitFor();
   await accessibility(page,'.og-focused-dialog');
+  await captureViewports('preferences');
   assert.equal(await page.getByRole('dialog').locator('input:checked').count(),0,'No onboarding interest is preselected');
   await page.keyboard.press('Tab');
   assert(await page.getByRole('dialog').evaluate(e=>e.contains(document.activeElement)),'Keyboard focus stays in the modal');
+  assert(await page.locator('#app').isHidden());
+  failPreferences=true;
+  await page.keyboard.press('Escape');
+  await page.getByRole('dialog').getByRole('status').filter({hasText:/temporarily unavailable/}).waitFor();
+  assert.equal(await page.locator('dialog[open]').count(),1);
   await page.getByRole('button',{name:'Not now',exact:true}).click();
   await page.getByRole('dialog').waitFor({state:'detached'});
   assert.equal(personalFor(user).preferences.onboarding,'dismissed');
@@ -253,6 +337,25 @@ try {
   assert.equal(personalFor(user).saved.filter(item=>item.id===resourceId).length,1,'Anonymous save completes once after PKCE sign-in');
   assert.equal(await page.evaluate(()=>sessionStorage.getItem('ourground.account.intent')),null,'Consumed save intent cannot replay');
   assert.equal(await page.getByRole('dialog',{name:'Make Our Ground yours.'}).count(),0,'Specific save task is not interrupted by onboarding');
+  assigned=true;
+  await page.goto(origin+'/account');
+  await page.locator('#serviceList a').waitFor();
+  await page.locator('#opportunityWorkspace').scrollIntoViewIfNeeded();
+  assert.equal(await page.locator('.account-entry').count(),0);
+  await captureViewports('organization-workspace');
+
+  personal.delete(user.id);
+  await page.getByRole('button',{name:'Sign out',exact:true}).click();
+  await page.getByRole('button',{name:'Continue with Google'}).click();
+  const onboarding=page.getByRole('dialog',{name:'Make Our Ground yours.'});
+  await onboarding.getByRole('checkbox',{name:/Find support/}).check();
+  await onboarding.getByRole('checkbox',{name:/Give support/}).check();
+  await onboarding.getByRole('button',{name:'Continue',exact:true}).click();
+  await onboarding.waitFor({state:'detached'});
+  assert.deepEqual(personalFor(user).preferences.interests,['find','give']);
+  assert.equal(personalFor(user).preferences.onboarding,'completed');
+  assert.equal(await page.locator('.account-entry').count(),0);
+  assert.notEqual(await page.evaluate(()=>getComputedStyle(document.documentElement).overflow),'hidden');
   console.log('PASS V2: synthetic provider, real SDK/browser: exact PKCE challenge, callback scrub, request return, session refresh, pending request without listing access, admin denial, cross-tab account change, logout and replay denial.');
 } finally {
   await browser?.close();

@@ -1,6 +1,7 @@
 import { mountOpportunityWorkspace } from './opportunity-workspace';
-import { focusedDialog } from './focused-dialog';
+import { focusedDialog, showAccountPreview, hideAccountPreview } from './focused-dialog';
 import { renderPersonalAccount, clearPersonalAccount } from './personal-account';
+import { validateAccountIntent } from '../shared/account-intent.ts';
 import { queuedAccountIntent } from './personal-saves';
 import type { PersonalAccount } from '../shared/personal-account.ts';
 import type { V2Features } from '../shared/v2-release.ts';
@@ -16,6 +17,7 @@ import type { OrganizationAccount } from '../shared/organization-accounts';
 
 // Scrub callback credentials before rendering images or account content.
 const callbackCompletion=finishAuthCallback();
+let initializing = true;
 document.title = 'My Account — Our Ground';
 element<HTMLDivElement>('#app').innerHTML = `<div class="page-shell">${header('account')}
   <main class="account-main og-container" id="main" tabindex="-1">
@@ -48,6 +50,7 @@ element<HTMLDivElement>('#app').innerHTML = `<div class="page-shell">${header('a
     </div>
   </main>${footer()}</div>`;
 initializePhotographs();
+if (isGoogleSignInConfigured()) showAccountPreview();
 const status = element<HTMLElement>('#accountStatus'), emailForm = element<HTMLFormElement>('#emailForm'), codeForm = element<HTMLFormElement>('#codeForm');
 const google = element<HTMLButtonElement>('#googleSignIn');
 const logout = element<HTMLButtonElement>('#signOut'), retry = element<HTMLButtonElement>('#refreshAccount');
@@ -60,43 +63,70 @@ let generation = 0, controller: AbortController | null = null, disposed = false,
 const setStatus = (text: string, state = 'info') => { status.textContent = text; status.dataset.state = state; const dialogStatus=document.querySelector('#dialogSignInStatus');if(dialogStatus)dialogStatus.textContent=text; };
 function invalidate() { generation++; controller?.abort(); controller = null; return generation; }
 function clearPrivate() {
+  retrySave = undefined;
   clearPersonalAccount();
   element('#opportunityWorkspace').replaceChildren();
-  signInModal?.close();signInModal=undefined;document.querySelector('.account-signin-background')?.remove();
+  signInModal?.close();signInModal=undefined;
   element('#accountWorkspace').hidden = true; element('#memberships').replaceChildren(); element('#serviceList').replaceChildren();
   element('#claimList').replaceChildren(); element('#revisionList').replaceChildren(); element('#adminLink').hidden = true;
 }
 const unavailableMessage = 'Organization sign-in and access requests are unavailable on this site. You can still check a public listing.';
-function showSignedOut(message?: string) {
+function continueAsGuest() {
+  const intent = queuedAccountIntent(true);
+  let destination = requestAccess() ? '/organizations' : '/';
+  if (intent?.save) destination = intent.destination;
+  else if (!requestAccess() && document.referrer) {
+    const from = new URL(document.referrer);
+    if (from.origin === location.origin) {
+      const safe = validateAccountIntent({destination: from.pathname + from.search});
+      if (safe && !safe.destination.startsWith('/account')) destination = safe.destination;
+      else if (['/support','/discover','/give','/organizations','/about'].includes(from.pathname)) destination = from.pathname;
+    }
+  }
+  location.replace(destination);
+}
+
+function showSignedOut(message?: string, state = 'info') {
   const googleEnabled = accountReady && isGoogleSignInConfigured();
   clearPrivate();
   element<HTMLFormElement>('#claimForm').reset();
   codeForm.reset(); emailForm.reset(); email = ''; currentUser = undefined;
+  google.disabled = false;
   logout.hidden = true; google.hidden = !googleEnabled; emailForm.hidden = !emailEnabled; codeForm.hidden = true;
   element('#accessTitle').textContent = 'Sign in';
   if (!message && (emailEnabled || googleEnabled)) {
     message = requestAccess() && managementEnabled ? 'Sign in to request access for your organization.'
       : emailEnabled ? 'Sign in with a code sent to your email.' : 'Continue with Google to sign in.';
   }
-  setStatus(message ?? unavailableMessage);
-  if(googleEnabled && features.personal && !signInModal){
-    google.hidden=true;
-    const background=document.createElement('div');background.className='account-signin-background';background.setAttribute('aria-hidden','true');document.body.append(background);
-    signInModal=focusedDialog('Welcome to Our Ground.',`<p>Sign in to save community resources and make Our Ground yours. Finding support is always available without an account.</p><p id="dialogSignInStatus" role="status"></p><div class="dialog-actions"><button class="google-signin" id="dialogGoogle" type="button"><img src="/attribution/google-signin-g.png" width="20" height="20" alt="">Continue with Google</button><button class="secondary-button" data-cancel type="button">Keep browsing</button></div>`,()=>location.assign('/'));
-    signInModal.dialog.querySelector<HTMLButtonElement>('#dialogGoogle')!.onclick=()=>google.click();
-    signInModal.dialog.querySelector<HTMLButtonElement>('[data-cancel]')!.onclick=()=>location.assign('/');
-  }
+  setStatus(message ?? unavailableMessage, state);
+  if (googleEnabled && features.personal) {
+    google.hidden = true;
+    signInModal = focusedDialog('Welcome to Our Ground.', `
+      <p>Sign in to save resources, discover ways to give, and connect with your community.</p>
+      <p id="dialogSignInStatus" role="status"></p>
+      <div class="dialog-actions">
+        <button class="google-signin" id="dialogGoogle" type="button"><img src="/attribution/google-signin-g.png" width="20" height="20" alt="">Continue with Google</button>
+        <button class="secondary-button" data-guest type="button">Continue as guest</button>
+      </div>
+      <p class="entry-note">You can always find support without an account.</p>
+      <nav class="entry-policies" aria-label="Site policies"><a href="/terms">Terms</a><span aria-hidden="true">·</span><a href="/privacy">Privacy</a></nav>`,
+      {entry:true, onDismiss:continueAsGuest});
+    if (state === 'error' || state === 'warning') setStatus(message ?? unavailableMessage, state);
+    signInModal.dialog.querySelector<HTMLButtonElement>('#dialogGoogle')!.onclick = beginGoogle;
+    signInModal.dialog.querySelector<HTMLButtonElement>('[data-guest]')!.onclick = continueAsGuest;
+  } else hideAccountPreview();
 }
 function showError(error: unknown) {
   const text = error instanceof Error ? error.message : 'Your account could not be loaded. Please try again.';
-  if (error instanceof BackendError && error.status === 401) { showSignedOut('Your session expired. Sign in again to continue.'); return; }
+  if (error instanceof BackendError && error.status === 401) { showSignedOut('Your session expired. Sign in again to continue.', 'warning'); return; }
+  if (!signInModal && !document.querySelector('.account-entry-dialog[open]')) hideAccountPreview();
   setStatus(text, 'error'); retry.hidden = false;
 }
-async function refresh() {
+async function refresh(entryError?: string) {
   const current = invalidate(); controller = new AbortController(); const signal = controller.signal;
   accountReady = false; emailEnabled = false;
   clearPrivate(); retry.hidden = true; google.hidden=true; logout.hidden = true; emailForm.hidden = true; codeForm.hidden = true;
-  if (!isSignInConfigured()) { setStatus(unavailableMessage); return; }
+  if (!isSignInConfigured()) { hideAccountPreview(); setStatus(entryError ?? unavailableMessage, entryError ? 'error' : 'info'); return; }
   setStatus('Checking your account…', 'loading');
   try {
     const availability = await apiRequest<{ configured: boolean; email_enabled:boolean; management_enabled?:boolean; features?:V2Features }>('org/status', { signal });
@@ -105,11 +135,11 @@ async function refresh() {
     managementEnabled = availability.management_enabled !== false || features.claims || features.management || features.review;
     accountReady = availability.configured === true;
     emailEnabled = accountReady && availability.email_enabled === true;
-    if (!availability.configured) { setStatus(unavailableMessage); return; }
+    if (!availability.configured) { hideAccountPreview(); setStatus(entryError ?? unavailableMessage, entryError ? 'error' : 'info'); return; }
     const { data, error } = await authClient().auth.getSession();
     if (disposed || current !== generation) return;
     if (error) throw new Error('Your session could not be read. Please try again.');
-    if (!data.session) { showSignedOut(); return; }
+    if (!data.session) { showSignedOut(entryError, entryError ? 'error' : 'info'); return; }
     const account = await apiRequest<OrganizationAccount>('org/account', { signal }, true);
     if (disposed || current !== generation) return;
     if (currentUser !== data.session.user.id) {
@@ -120,12 +150,16 @@ async function refresh() {
     currentUser = data.session.user.id;
     element('#accessTitle').textContent = 'Your account';
     logout.hidden = false;
-    signInModal?.close();signInModal=undefined;document.querySelector('.account-signin-background')?.remove();
+    signInModal?.close();signInModal=undefined;
     if(features.personal){
       const personal=await apiRequest<PersonalAccount>('org/personal',{signal},true);
       if(disposed||current!==generation)return;
-      renderPersonalAccount(element('#personalWorkspace'),personal,refresh,onboardingAfterSignIn&&!requestAccess(),signal);onboardingAfterSignIn=false;
+      const onboarding = onboardingAfterSignIn && !requestAccess() && !personal.preferences;
+      if (!onboarding) hideAccountPreview();
+      renderPersonalAccount(element('#personalWorkspace'),personal,refresh,onboarding,signal);
+      onboardingAfterSignIn=false;
     }
+    if (!features.personal) hideAccountPreview();
     if (!managementEnabled) {
       setStatus('You are signed in. Organization management is not available at launch. You can still browse public listings.', 'success');
       return;
@@ -146,7 +180,20 @@ async function refresh() {
 
   } catch (error) { if (!disposed && current === generation && !signal.aborted) showError(error); }
 }
-google.addEventListener('click',()=>{const current=invalidate();clearPrivate();google.disabled=true;setStatus('Opening Google sign-in…','loading');void signInWithGoogle(queuedAccountIntent(true)??requestAccess()).catch(error=>{if(!disposed&&current===generation)showError(error);}).finally(()=>{google.disabled=false;});});
+function beginGoogle() {
+  if (google.disabled || signingIn) return;
+  const button = signInModal?.dialog.querySelector<HTMLButtonElement>('#dialogGoogle') ?? google;
+  google.disabled = button.disabled = true;
+  const current = generation;
+  setStatus('Opening Google sign-in…', 'loading');
+  void signInWithGoogle(requestAccess() || queuedAccountIntent() || false).catch(error => {
+    if (disposed || generation !== current) return;
+    google.disabled = button.disabled = false;
+    showError(error);
+    button.focus();
+  });
+}
+google.addEventListener('click', beginGoogle);
 emailForm.addEventListener('submit', event => {
   event.preventDefault(); if (signingIn||!emailEnabled) return;
   signingIn = true; const current = generation; email = (emailForm.elements.namedItem('email') as HTMLInputElement).value.trim();
@@ -168,7 +215,8 @@ logout.addEventListener('click', () => {
   invalidate(); clearPrivate(); emailForm.hidden = true; codeForm.hidden = true; logout.disabled = true; setStatus('Signing out…', 'loading');
   void signOutAccount().then(() => refresh()).catch(showError).finally(() => { logout.disabled = false; });
 });
-retry.addEventListener('click', () => void refresh());
+let retrySave: (() => Promise<void>) | undefined;
+retry.addEventListener('click', () => void (retrySave ?? refresh)());
 const claimForm = element<HTMLFormElement>('#claimForm');
 claimForm.addEventListener('submit', event => {
   event.preventDefault(); const current = generation, button = element<HTMLButtonElement>('#submitClaim'), message = element<HTMLElement>('#claimStatus');
@@ -188,17 +236,40 @@ claimForm.addEventListener('submit', event => {
 });
 const unsubscribe = isSignInConfigured() ? onSessionChange((event, session) => {
   if (disposed) return;
-  if (event === 'SIGNED_OUT' || (event === 'TOKEN_REFRESHED' && !session)) { invalidate(); clearPrivate(); showSignedOut('Your session ended. Sign in again to continue.'); }
-  else if (event === 'SIGNED_IN' && !signingIn) void refresh();
+  if (event === 'SIGNED_OUT' || (event === 'TOKEN_REFRESHED' && !session)) { invalidate(); clearPrivate(); showSignedOut('Your session ended. Sign in again to continue.', 'warning'); }
+  else if (event === 'SIGNED_IN' && !initializing && !signingIn && session?.user.id !== currentUser) void refresh();
 }) : () => {};
 window.addEventListener('pagehide', () => { disposed = true; invalidate(); clearPrivate(); emailForm.reset(); codeForm.reset(); claimForm.reset(); email=''; google.hidden=true; logout.hidden=true; unsubscribe(); });
 window.addEventListener('pageshow', event => { if (event.persisted) window.location.reload(); });
 void callbackCompletion.then(async intent => {
-  if(intent?.save){await apiRequest('org/personal/save',{method:'POST',body:JSON.stringify(intent.save)},true);location.replace(intent.destination);return;}
+  initializing = false;
+  if (disposed) return;
+  if (intent?.save) {
+    const current = generation;
+    const save = async () => {
+      if (disposed || current !== generation) return;
+      retry.disabled = true;
+      try {
+        await apiRequest('org/personal/save',{method:'POST',body:JSON.stringify(intent.save)},true);
+        if (disposed || current !== generation) return;
+        queuedAccountIntent(true);
+        location.replace(intent.destination);
+      } catch (error) {
+        if (!disposed && current === generation) {
+          hideAccountPreview();
+          showError(error);
+          retrySave = save;
+        }
+      } finally { retry.disabled = false; }
+    };
+    await save();
+    return;
+  }
+  if (intent) queuedAccountIntent(true);
   if(intent&& !['/account','/account?intent=request'].includes(intent.destination)){location.replace(intent.destination);return;}
   onboardingAfterSignIn=intent?.destination==='/account';await refresh();
 }).catch(error => {
-  // A rejected callback cannot infer whether this site's account methods are enabled.
-  if (!disposed) showError(error);
+  initializing = false;
+  if (!disposed) return refresh(error instanceof Error ? error.message : 'Sign-in could not be completed. Please try again.');
 });
 if (location.hash === '#accessTitle') element('#accessTitle').focus();

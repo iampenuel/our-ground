@@ -30,10 +30,36 @@ export function renderPersonalAccount(root:HTMLElement,data:PersonalAccount,refr
    void apiRequest('org/personal/close',{signal,method:'POST',body:'{"confirmation":"DELETE"}'},true).then(async()=>{await authClient().auth.signOut({scope:'local'});m.close();location.replace('/account?closed=1');}).catch(e=>{m.dialog.querySelector('[role="status"]')!.textContent=e.message;b.disabled=false;});};
  };
  if(onboarding&&!data.preferences){
-  let m:ReturnType<typeof focusedDialog>;
-  const save=async(preferences:PersonalPreferences)=>{await apiRequest('org/personal/preferences',{signal,method:'PUT',body:JSON.stringify(preferences)},true);m.close();if(!signal?.aborted)await refresh();};
-  m=focusedDialog('Make Our Ground yours.',`<p>How would you like to use Our Ground? Choose what interests you.</p><form>${interestRows(defaults)}<p>You can change your preferences anytime.</p><p role="status"></p><div class="dialog-actions"><button class="search-button">Continue</button><button class="secondary-button" type="button" data-skip>Not now</button></div></form>`,()=>{void save(defaults).catch(e=>{status.textContent=e.message;});});closeModal=m.close;
-  const run=(preferences:PersonalPreferences)=>{m.dialog.querySelectorAll<HTMLButtonElement>('button').forEach(b=>b.disabled=true);void save(preferences).catch(e=>{m.dialog.querySelector('[role="status"]')!.textContent=e.message;m.dialog.querySelectorAll<HTMLButtonElement>('button').forEach(b=>b.disabled=false);});};
-  m.dialog.querySelector('form')!.onsubmit=e=>{e.preventDefault();run(values(m.dialog.querySelector('form')!,defaults));};m.dialog.querySelector<HTMLButtonElement>('[data-skip]')!.onclick=()=>run(defaults);
+  const m = focusedDialog('Make Our Ground yours.', `
+    <p>How would you like to use Our Ground? Choose any interests, or skip this step.</p>
+    <form><fieldset><legend class="visually-hidden">Optional interests</legend>${interestRows(defaults)}</fieldset>
+      <p class="entry-note">You can change your preferences anytime.</p><p role="status"></p>
+      <div class="dialog-actions"><button class="search-button">Continue</button>
+      <button class="secondary-button" type="button" data-skip>Not now</button></div>
+    </form>`, {entry:true, onDismiss:()=>void save(defaults)});
+  closeModal = m.close;
+  const form = m.dialog.querySelector('form')!;
+  let saving = false;
+  async function save(preferences:PersonalPreferences) {
+    if (saving) return;
+    saving = true;
+    const controls = form.querySelectorAll<HTMLInputElement|HTMLButtonElement>('input,button');
+    controls.forEach(control=>control.disabled=true);
+    const message = form.querySelector<HTMLElement>('[role="status"]')!;
+    message.textContent = 'Saving preferences…';
+    try {
+      await apiRequest('org/personal/preferences',{signal,method:'PUT',body:JSON.stringify(preferences)},true);
+      if (signal?.aborted) return;
+      m.close();
+      await refresh();
+    } catch (error) {
+      message.textContent = error instanceof Error ? error.message : 'Could not save preferences. Please try again.';
+    } finally {
+      controls.forEach(control=>control.disabled=false);
+      saving = false;
+    }
+  }
+  form.onsubmit = event => { event.preventDefault(); void save(values(form, defaults)); };
+  form.querySelector<HTMLButtonElement>('[data-skip]')!.onclick = () => void save(defaults);
  }
 }

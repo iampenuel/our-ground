@@ -1,21 +1,5 @@
-// The first-visit screen runs before the application. Its preview contains
-// no links, scripts, fonts, account state, or assistant components.
-export const previewPhotos = {
-  desktop: '/images/our-ground/hero-courtyard-realistic-desktop.webp',
-  mobile: '/images/our-ground/hero-courtyard-realistic-800.webp',
-} as const;
-
-const preview = `<div class="preview" inert aria-hidden="true">
-  <div class="preview-header"><span>Our Ground</span><div>Find Support　　 Give Support　　 For Organizations　　 About　　 Sign in</div></div>
-  <div class="preview-hero">
-    <picture><source media="(max-width: 800px)" srcset="${previewPhotos.mobile}"><img src="${previewPhotos.desktop}" alt="" width="1672" height="941" referrerpolicy="no-referrer"></picture>
-    <div class="preview-copy"><div class="preview-headline">Stronger<br>communities<br>grow here.</div>
-      <p>Connecting people with local food, healthcare, and essential support — and the people and organizations who make it possible.</p>
-      <div class="preview-actions"><span>Find support near you</span><span>Give support</span></div>
-    </div>
-    <div class="preview-values"><span>People<br>Real help. Real neighbors.</span><span>Places<br>Stronger communities.</span><span>Possibilities<br>A healthier, more connected tomorrow.</span></div>
-  </div>
-</div>`;
+import { homepagePreview } from '../shared/homepage-preview.ts';
+export { previewPhotos } from '../shared/homepage-preview.ts';
 
 export const adultHelpDemoPath = '/adult-help-demo';
 
@@ -34,7 +18,7 @@ export function page(title:string, content:string, status=200) {
 }
 
 function entrance(title:string, content:string, {status=200, policy=false, demo=false, stylesheetVersion=4} = {}) {
-  return documentResponse(title,`${preview}<main class="entrance"><div class="panel${policy?' panel--policy':''}${demo?' panel--demo':''}">
+  return documentResponse(title,`${homepagePreview}<main class="entrance"><div class="panel${policy?' panel--policy':''}${demo?' panel--demo':''}">
     <p class="brand">Our Ground</p>
     <h1>${title}</h1>
     ${content}
