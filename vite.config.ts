@@ -6,6 +6,12 @@ import {edenPublicPagePolicy} from './src/eden/public-page-policy.ts';
 import { homepagePreviewStyle } from './shared/homepage-preview.ts';
 import {writeBuildEvidence} from './backend/build-provenance.mjs';
 
+export const homepagePreviewCss = {
+  name:'our-ground-homepage-preview-style',
+  resolveId(id:string){ if(id==='virtual:homepage-preview.css') return '\0homepage-preview.css'; },
+  load(id:string){ if(id==='\0homepage-preview.css') return homepagePreviewStyle; },
+};
+
 export function applicationConfig({mode,command,isPreview}:ConfigEnv, hostedVoice=true):UserConfig {
   const env = {...loadEnv(mode,process.cwd(),''),...process.env};
   const fixtureBuild=mode==='local-fixture';
@@ -53,11 +59,7 @@ export function applicationConfig({mode,command,isPreview}:ConfigEnv, hostedVoic
       configureServer:protectPrivateDocuments,
       configurePreviewServer:protectPrivateDocuments,
       transformIndexHtml: fixtureBuild ? {order:'pre' as const,handler:(html:string)=>html.replace('</head>','<link rel="stylesheet" href="/tests/organization-fixture-banner.css"></head>').replace('<body>','<body><aside role="note" class="local-fixture-banner">Local verification · synthetic authentication and fictional organization listings · no real email is sent</aside>')} : undefined
-    },{
-      name:'our-ground-homepage-preview-style',
-      resolveId(id){ if(id==='virtual:homepage-preview.css') return '\0homepage-preview.css'; },
-      load(id){ if(id==='\0homepage-preview.css') return homepagePreviewStyle; },
-    }]
+    }, homepagePreviewCss]
   };
 }
 export default defineConfig(context=>applicationConfig(context));
