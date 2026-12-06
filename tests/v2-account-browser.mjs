@@ -333,7 +333,9 @@ try {
   await page.evaluate(async id=>{const {savePublicItem}=await import('/src/personal-saves.ts');await savePublicItem('resource',id,'/resources/'+id);},resourceId);
   await page.waitForURL(origin+'/account');
   await page.getByRole('button',{name:'Continue with Google'}).click();
-  await page.waitForURL(origin+'/resources/'+resourceId);
+  // Resource bookmarks immediately replace their URL with the inline support detail.
+  await page.waitForURL(url=>url.origin===origin && url.pathname==='/support' && url.searchParams.get('resource')===resourceId);
+  await page.getByRole('button',{name:'Save resource',exact:true}).waitFor();
   assert.equal(personalFor(user).saved.filter(item=>item.id===resourceId).length,1,'Anonymous save completes once after PKCE sign-in');
   assert.equal(await page.evaluate(()=>sessionStorage.getItem('ourground.account.intent')),null,'Consumed save intent cannot replay');
   assert.equal(await page.getByRole('dialog',{name:'Make Our Ground yours.'}).count(),0,'Specific save task is not interrupted by onboarding');
