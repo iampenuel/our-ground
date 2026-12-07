@@ -67,7 +67,19 @@ const requestAccess = () => new URLSearchParams(location.search).get('intent') =
 let features:V2Features={personal:false,claims:false,management:false,opportunities:false,review:false};
 let onboardingAfterSignIn=false;
 const entryViewport=phoneLayout();
-function resizeEntry(){const dialog=document.querySelector<HTMLDialogElement>('.account-entry-dialog:has(#dialogGoogle)');const title=dialog?.querySelector('h2');if(title&&!dialog?.dataset.emailMode&&['Sign in','Welcome back'].includes(title.textContent??''))title.textContent=entryViewport.matches?'Welcome back':'Sign in';}
+function resizeEntry(){
+  const dialog=document.querySelector<HTMLDialogElement>('.account-entry-dialog:has(#dialogGoogle)');
+  if(!dialog)return;
+  const viewport=window.visualViewport;
+  if(viewport && entryViewport.matches){
+    dialog.style.setProperty('--entry-visible-height',viewport.height+'px');
+    dialog.style.setProperty('--entry-keyboard-inset',Math.max(0,innerHeight-viewport.offsetTop-viewport.height)+'px');
+  }
+  const title=dialog.querySelector('h2');
+  if(title&&!dialog.dataset.emailMode&&['Sign in','Welcome back'].includes(title.textContent??''))title.textContent=entryViewport.matches?'Welcome back':'Sign in';
+}
+window.visualViewport?.addEventListener('resize',resizeEntry);
+window.visualViewport?.addEventListener('scroll',resizeEntry);
 entryViewport.addEventListener('change',resizeEntry);
 
 let managementEnabled = false, requestFocused = false, accountReady = false, currentUser: string | undefined;
@@ -111,11 +123,12 @@ async function afterPasswordSignIn(){
 type EntryState = 'checking' | 'ready' | 'unavailable';
 function updateEntry(state:EntryState, message = '') {
   const dialog = signInDialog(continueAsGuest);
+  resizeEntry();
   const title = dialog.querySelector('h2')!;
   const description = dialog.querySelector<HTMLElement>('.entry-description')!;
   if (state !== 'checking' || title.textContent !== 'Returning to your account') {
     title.textContent = phoneLayout().matches ? 'Welcome back' : 'Sign in';
-    description.textContent = queuedAccountIntent()?.save ? 'Continue with Google to save this item to your account.'
+    description.textContent = entryViewport.matches ? (queuedAccountIntent()?.save ? 'Sign in to save this item to your account.' : 'Save resources and explore ways to give support.') : queuedAccountIntent()?.save ? 'Continue with Google to save this item to your account.'
       : requestAccess() && managementEnabled ? 'Continue with Google to request access for your organization.' : entryExplanation;
   }
   const button = dialog.querySelector<HTMLButtonElement>('#dialogGoogle')!;
@@ -286,7 +299,7 @@ const unsubscribe = isSignInConfigured() ? onSessionChange((event, session) => {
   }
   else if (event === 'SIGNED_IN' && !initializing && !signingIn && session?.user.id !== currentUser) void refresh();
 }) : () => {};
-window.addEventListener('pagehide', () => { disposed = true;entryViewport.removeEventListener('change',resizeEntry); invalidate(); clearPrivate(); emailForm.reset(); codeForm.reset(); claimForm.reset(); email=''; google.hidden=true; logout.hidden=true; unsubscribe(); });
+window.addEventListener('pagehide', () => { disposed = true;entryViewport.removeEventListener('change',resizeEntry);window.visualViewport?.removeEventListener('resize',resizeEntry);window.visualViewport?.removeEventListener('scroll',resizeEntry); invalidate(); clearPrivate(); emailForm.reset(); codeForm.reset(); claimForm.reset(); email=''; google.hidden=true; logout.hidden=true; unsubscribe(); });
 window.addEventListener('pageshow', event => { if (event.persisted) window.location.reload(); });
 if (isGoogleSignInConfigured()) updateEntry('checking','Checking your account…');
 void callbackCompletion.then(async intent => {

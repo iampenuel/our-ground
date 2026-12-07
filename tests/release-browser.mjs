@@ -24,7 +24,7 @@ try{
   await page.goto(base+'/');
   const hero=page.locator('.og-home-hero'),actions=hero.locator('.og-hero-actions');
   await hero.waitFor();
-  assert.equal(await hero.getByRole('heading',{level:1}).innerText(),'Stronger\ncommunities\ngrow here.');
+  assert.equal(await hero.getByRole('heading',{level:1}).innerText(),width<768?'Stronger communities\ngrow here.':'Stronger\ncommunities\ngrow here.');
   assert.deepEqual(await actions.getByRole('link').evaluateAll(links=>links.map(link=>new URL(link.href).pathname)),['/support','/give']);
   assert.deepEqual(await hero.locator('.og-hero-values span').allTextContents(),['People','Places','Possibilities']);
   assert.equal(await page.locator('.og-community,.og-pathways,#community-title').count(),0);
