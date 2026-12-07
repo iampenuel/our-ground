@@ -47,6 +47,7 @@ try{
     assert.equal(await launcher.getAttribute('aria-label'),'Chat with Eden');
     assert.equal(await label.innerText(),'Chat with Eden');
     await bubble.waitFor();
+    await page.waitForFunction(()=>document.querySelector('#app').getBoundingClientRect().bottom <= document.querySelector('.eden-launch').getBoundingClientRect().top-7);
     for (const control of [launcher,label,dismiss]) {
       const box=await control.boundingBox();
       assert(box && box.width>=44 && box.height>=44 && box.x>=0 && box.y>=0 && box.x+box.width<=width && box.y+box.height<=height);

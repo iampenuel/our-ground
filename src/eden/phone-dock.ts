@@ -72,7 +72,7 @@ export function mountPhoneDock(host:HTMLElement,phone:MediaQueryList,open:()=>vo
       && box.left < area.right + 6 && box.top < area.bottom + 6 && box.bottom > area.top - 6;
     const targets = 'a,button,input,textarea,select,summary,label,h1,h2,h3,h4,p,.og-hero-values > div > span,.phone-place,.maplibregl-ctrl-attrib';
     const lines = document.createRange();
-    let reserve = !more.hidden;
+    let reserve = !more.hidden || (!label.hidden && label.getClientRects().length > 0);
     if (!reserve) for (const element of app.querySelectorAll(targets)) {
       if (element.closest('details:not([open]) > :not(summary),[hidden],[inert]') || !overlaps(element.getBoundingClientRect())) continue;
       if (element.matches('p,h1,h2,h3,h4,.og-hero-values > div > span')) {
@@ -89,7 +89,15 @@ export function mountPhoneDock(host:HTMLElement,phone:MediaQueryList,open:()=>vo
   function placeOpened(){ if(phone.matches && !panel.hidden) minimize(); schedule(); }
   const resize = new ResizeObserver(schedule);
   resize.observe(dock);
-  if (app) resize.observe(app);
+  let content:Element|null=null;
+  function observeContent(){
+    if(content) resize.unobserve(content);
+    content=app?.firstElementChild??null;
+    if(content) resize.observe(content);
+    schedule();
+  }
+  const mounts=new MutationObserver(observeContent);
+  if(app){resize.observe(app);mounts.observe(app,{childList:true});app.addEventListener('load',schedule,true);observeContent();}
   phone.addEventListener('change',changed);
   document.addEventListener('scroll',schedule,{passive:true,capture:true});
   window.addEventListener('resize',schedule);
@@ -101,7 +109,7 @@ export function mountPhoneDock(host:HTMLElement,phone:MediaQueryList,open:()=>vo
   document.addEventListener('ourground:place-selected',placeOpened);
   changed();
   return {sync,dispose(){
-    cancelAnimationFrame(frame);resize.disconnect();
+    cancelAnimationFrame(frame);mounts.disconnect();resize.disconnect();app?.removeEventListener('load',schedule,true);
     phone.removeEventListener('change',changed);
     document.removeEventListener('scroll',schedule,true);
     window.removeEventListener('resize',schedule);
