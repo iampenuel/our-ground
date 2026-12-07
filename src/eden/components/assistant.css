@@ -199,11 +199,13 @@
   :root { --eden-corner-space:calc(78px + env(safe-area-inset-bottom,0px)); }
   #app[data-eden-scrollport] {
     --eden-reserved:0px;
+    position:fixed; top:0; inset-inline:0;
     height:calc(100dvh - var(--eden-visible-bottom,0px) - var(--eden-reserved));
     padding-bottom:calc(var(--eden-corner-space) - var(--eden-reserved));
     overflow-y:auto; scroll-padding-block:8px var(--eden-corner-space);
   }
   #app[data-eden-scrollport][data-eden-clearance] { --eden-reserved:var(--eden-corner-space); scroll-padding-bottom:8px; }
+  html:has(body > #app[data-eden-scrollport]) { overflow:clip; }
   body:has(> #eden-assistant.eden-hosted) { min-height:100dvh; background:var(--phone-paper); }
   .eden-hosted .eden-corner { position:fixed; right:calc(16px + env(safe-area-inset-right,0px) + var(--eden-visible-right,0px)); bottom:calc(16px + env(safe-area-inset-bottom,0px) + var(--eden-visible-bottom,0px)); display:flex; flex-direction:row-reverse; align-items:center; gap:8px; pointer-events:none; }
   .eden-hosted .eden-corner > * { pointer-events:auto; }
