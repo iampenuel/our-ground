@@ -2,6 +2,24 @@
 
 No organization was contacted, enrolled or represented during development. Begin with three to five organizations only after the owner names an independent reviewer, a backup reviewer and a contact method. Do not advertise broad participation before review capacity and provider eligibility are established.
 
+## Phase 1 operator and support
+
+Penuel Stanley-Zebulon is the authorized operator for privacy inquiries, account closure and provider identity deletion, correction reports, and security incidents. The public contact is [ourground-support@googlegroups.com](mailto:ourground-support@googlegroups.com). A two-way external delivery test on December 6, 2026 reached the operator and returned to the sender. External senders can post, only group members can view conversations, and the operator receives each message.
+
+Check the restricted correction queue, pending account closures, and monitored inbox at the existing 9 a.m. and 6 p.m. Eastern checks. Keep a minimal private record of the request, project, action, outcome and any hold. Keep private correspondence, identifiers, and credentials out of Git, Gemini, and public receipts.
+
+- **Privacy and export.** Answer general questions through support. Direct users to the authenticated export in My Account. Verify control of the account through the existing authenticated workflow before disclosing personal data. Email alone cannot authorize an export or deletion.
+- **Closure.** Check the pending closure on the correct Supabase project. Match its subject UUID to the identity and authenticated closure, including suspension, before deleting the matching provider identity. Verify its removal in Supabase Auth and record completion against that same closure. A failed provider deletion stays pending. Keep the closed subject suspended and preserve required audit history and retention holds. Send a private confirmation that distinguishes completed deletion from retained records.
+- **Listing corrections.** Record the public listing URL and an authoritative source in the restricted correction workflow. Verify the change against the source. Use the existing steward process to suppress a listing when required and record the reason. A public request grants no listing privileges.
+- **Security incidents.** Record the time, affected feature and minimum necessary evidence privately. Close the affected capability, revoke affected sessions or credentials as appropriate, and verify containment. Keep investigation holds in place until reviewed. Use the previous V1 deployment for a code regression. Review and document the outcome and communicate privately with affected requesters.
+
+### Phase 1 database and deployment
+
+Use `V2_RELEASE_MODE=personal_only` with personal accounts enabled, all four organizational feature flags false, and the exact canonical production origin (or the established protected staging origin on its separate project). Apply [the restricted database profile](../../ops/phase1/restrict.sql) transactionally with migrations 021–023. The legacy dispatcher retains only session check and revocation for V1 rollback compatibility. Broader organization and opportunity functions have no runtime execute grant. A future pilot requires separately reviewed permissions, personnel, and qualification.
+
+The encrypted pre-migration application backup covers `app_private`, `our_ground_meta` and `directory_ops`. It excludes provider-managed identities and credentials. Use the private Penuel Back receipt to locate and verify the ciphertext, then restore into an isolated Unix-socket-only PostgreSQL instance. Compare all table contents and directory provenance before considering recovery. Preserve newer writes and do not restore an old snapshot directly over production. Code rollback on Hobby uses the immediately preceding production deployment and keeps the additive database state.
+
+
 ## Pilot intake and access
 
 1. Confirm the organization already has a legitimate sourced public listing and that the location is appropriate to display. Resolve source withdrawals or privacy holds first.

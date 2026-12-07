@@ -8,11 +8,12 @@ try{
   const touch=width<1000;
   const context=await browser.newContext({viewport:{width,height},hasTouch:touch,reducedMotion:'reduce'});
   const page=await context.newPage();
-  let searches=0;
+  let searches=0, claimsOpen=true;
   const point={label:'Seattle, WA',publicQuery:'Seattle, WA',state:'WA',latitude:47.6,longitude:-122.3,source:'reference',precision:'locality'};
   await page.route('**/api/v1/**',async route=>{
    const path=new URL(route.request().url()).pathname;
    let result={};
+   if(path.endsWith('/org/status'))result={configured:false,features:{personal:false,claims:claimsOpen,management:claimsOpen,review:false,opportunities:false}};
    if(path.endsWith('/locations/status'))result={configured:false,referenceConfigured:true};
    if(path.endsWith('/geoapify/status'))result={enabled:false};
    if(path.endsWith('/locations/suggest'))result={suggestions:[],notice:'No suggestions. Press Search to continue.'};
@@ -71,6 +72,9 @@ try{
   assert.equal(new URL(page.url()).searchParams.get('intent'),'request');
   await page.goBack();
   await page.getByRole('heading',{name:'Request listing access.'}).waitFor();
+  claimsOpen=false; await page.reload();
+  await page.getByText(/Organization enrollment and community-need submissions are currently closed/).waitFor();
+  assert.equal(await page.getByRole('link',{name:'Request access',exact:true}).count(),0);
   await page.getByRole('link',{name:/Find your public listing/}).click();
   await page.locator('[data-category="community"]').click();
   const input=page.locator('#locationInput');await input.fill('Seattle, WA');

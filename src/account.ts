@@ -31,7 +31,7 @@ element<HTMLDivElement>('#app').innerHTML = `<div class="page-shell">${header('a
         <div class="account-actions"><button class="google-signin" id="googleSignIn" type="button" hidden><img src="/attribution/google-signin-g.png" width="20" height="20" alt="">Continue with Google</button><button class="secondary-button" id="signOut" type="button" hidden>Sign out</button><button class="secondary-button" id="refreshAccount" type="button" hidden>Try again</button><a class="secondary-button" id="adminLink" href="/account/administration" hidden>Review organization requests</a></div>
         <ul class="account-memberships" id="memberships" aria-label="Your organizations"></ul>
       </section>
-      <aside class="account-aside"><span class="page-eyebrow">NEW REPRESENTATIVE?</span><h2>Access is reviewed.</h2><p>Use your own account to request access for a specific organization and location. An administrator checks the request before assigning a listing.</p><a class="og-text-link" href="/organizations#listing-corrections">Check a public listing ${arrow}</a></aside>
+      <aside class="account-aside" hidden><span class="page-eyebrow">NEW REPRESENTATIVE?</span><h2>Access is reviewed.</h2><p>Use your own account to request access for a specific organization and location. An administrator checks the request before assigning a listing.</p><a class="og-text-link" href="/organizations#listing-corrections">Check a public listing ${arrow}</a></aside>
     </div>
     <div id="opportunityWorkspace"></div>
     <div id="accountWorkspace" hidden>
@@ -65,7 +65,7 @@ const requestAccess = () => new URLSearchParams(location.search).get('intent') =
 let features:V2Features={personal:false,claims:false,management:false,opportunities:false,review:false};
 let onboardingAfterSignIn=false;
 
-let managementEnabled = true, requestFocused = false, accountReady = false, currentUser: string | undefined;
+let managementEnabled = false, requestFocused = false, accountReady = false, currentUser: string | undefined;
 let generation = 0, controller: AbortController | null = null, disposed = false, email = '', signingIn = false, emailEnabled=false;
 const setStatus = (text: string, state = 'info') => { status.textContent = text; status.dataset.state = state; const dialogStatus=document.querySelector('#dialogSignInStatus');if(dialogStatus)dialogStatus.textContent=text; };
 function invalidate() { generation++; controller?.abort(); controller = null; return generation; }
@@ -105,7 +105,7 @@ function updateEntry(state:EntryState, message = '') {
   if (state !== 'checking' || title.textContent !== 'Returning to your account') {
     title.textContent = 'Sign in';
     description.textContent = queuedAccountIntent()?.save ? 'Continue with Google to save this item to your account.'
-      : requestAccess() ? 'Continue with Google to request access for your organization.' : entryExplanation;
+      : requestAccess() && managementEnabled ? 'Continue with Google to request access for your organization.' : entryExplanation;
   }
   const button = dialog.querySelector<HTMLButtonElement>('#dialogGoogle')!;
   button.hidden = state === 'unavailable';
@@ -158,6 +158,8 @@ async function refresh(entryError?: string) {
     const availability = await apiRequest<{ configured: boolean; email_enabled:boolean; management_enabled?:boolean; features?:V2Features }>('org/status', { signal });
     if (disposed || current !== generation) return;
     features=availability.features??features;
+    const aside = element<HTMLElement>('.account-aside');
+    aside.hidden = availability.management_enabled === false && !features.claims;
     managementEnabled = availability.management_enabled !== false || features.claims || features.management || features.review;
     accountReady = availability.configured === true;
     emailEnabled = accountReady && availability.email_enabled === true;
@@ -185,12 +187,12 @@ async function refresh(entryError?: string) {
       if(disposed||current!==generation)return;
       const onboarding = onboardingAfterSignIn && !requestAccess() && !personal.preferences;
       if (!onboarding) revealWorkspace();
-      renderPersonalAccount(element('#personalWorkspace'),personal,refresh,onboarding,signal);
+      renderPersonalAccount(element('#personalWorkspace'),personal,refresh,onboarding,signal,managementEnabled);
       onboardingAfterSignIn=false;
     }
     if (!features.personal) revealWorkspace();
     if (!managementEnabled) {
-      setStatus('You are signed in. Organization management is not available at launch. You can still browse public listings.', 'success');
+      setStatus('You are signed in. Your saved listings and preferences are available here.', 'success');
       return;
     }
     element('#accountWorkspace').hidden = false; element('#adminLink').hidden = account.role !== 'admin'||!features.review&&availability.management_enabled===false;

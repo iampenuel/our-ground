@@ -50,3 +50,22 @@ test('personal API binds the verified actor and keeps organization routes closed
  const hosted=await handleOrganization(new Request('https://candidate.vercel.app/api/index?path=org/opportunities&page=2',{headers:{authorization:'Bearer fixture'}}),'/org/opportunities',deps);
  assert.equal(hosted.status,200);assert.equal(calls.at(-1).action,'opportunity.list');assert.deepEqual(calls.at(-1).input,{page:2});
 });
+test('personal phase requires the designated project, environment and exact origin and always closes privileged features',()=>{
+ const canonical='https://ourground.vercel.app';
+ const review='https://ourground-staging-git-eden10-penuels-projects-aa802b06.vercel.app';
+ const prod={VERCEL_ENV:'production',VERCEL_PROJECT_ID:'prj_4li6QnqulPgPbJpxMW2L9hczDNrS',V2_CANDIDATE_ORIGIN:canonical,
+   V2_RELEASE_MODE:'personal_only',V2_PERSONAL_ACCOUNTS:'true',V2_ORGANIZATION_CLAIMS:'true',V2_ORGANIZATION_MANAGEMENT:'true',V2_OPPORTUNITIES:'true',V2_ADMIN_REVIEW:'true'};
+ const wanted={personal:true,claims:false,management:false,opportunities:false,review:false};
+ const stage={...prod,VERCEL_ENV:'preview',VERCEL_PROJECT_ID:'prj_eU9xRSetSQYTbkAce2cYIR5zx8c2',V2_CANDIDATE_ORIGIN:review};
+ for(const env of [prod,stage]){
+   assert.deepEqual(v2Features(env),wanted);
+   assert(v2RequestAllowed(env,new URL(env.V2_CANDIDATE_ORIGIN+'/account')));
+   assert(!v2RequestAllowed(env,new URL('https://other.vercel.app/account')));
+   assert(!v2Features({...env,V2_PERSONAL_ACCOUNTS:'false'}).personal);
+ }
+ for(const broken of [{...prod,V2_CANDIDATE_ORIGIN:review},{...stage,V2_CANDIDATE_ORIGIN:canonical},
+   {...prod,VERCEL_PROJECT_ID:'other'},{...prod,V2_CANDIDATE_ORIGIN:canonical+',https://other.vercel.app'}]){
+   assert(!v2Features(broken).personal);
+   assert(!v2RequestAllowed(broken,new URL(canonical+'/account')));
+ }
+});

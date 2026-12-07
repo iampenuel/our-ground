@@ -42,6 +42,7 @@ jobs:
           node --experimental-strip-types --test tests/hrsa-privacy.integration.mjs
           psql -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE ourground_v2_ci TEMPLATE ourground_7d_ci'
           V2_TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/ourground_v2_ci node --experimental-strip-types --test tests/v2-accounts.integration.mjs tests/v2-opportunities.integration.mjs
+          psql -d ourground_v2_ci -v ON_ERROR_STOP=1 -f tests/phase1-permissions.sql
       - name: Touch, keyboard and responsive browser journeys
         run: |
           npm run dev -- --host 127.0.0.1 --port 4199 --strictPort >/tmp/ourground-vite.log 2>&1 &

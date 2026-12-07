@@ -29,7 +29,11 @@ export function mountGivingDiscovery(root: HTMLElement): () => void {
         apiRequest<{ enabled: boolean }>('opportunities/status', { signal: lifetime.signal }),
         apiRequest<{ features?: { personal: boolean } }>('org/status', { signal: lifetime.signal }).catch(() => ({} as { features?: { personal: boolean } })),
       ]);
-      if (disposed || !status.enabled) return;
+      if (disposed) return;
+      if (!status.enabled) {
+        root.innerHTML = '<section class="giving-discovery"><h2 class="og-display">Community needs</h2><p>Our Ground is not accepting or publishing community needs at this time. Use the official giving options below.</p></section>';
+        return;
+      }
       personal = account.features?.personal === true;
       root.innerHTML = `<section class="giving-discovery" aria-labelledby="community-needs"><h2 class="og-display" id="community-needs" tabindex="-1">Community needs, reviewed.</h2>
         <p>Find a current need from an organization with reviewed access. Arrange your contribution directly with the organization. Our Ground does not process payments or guarantee acceptance.</p>

@@ -43,7 +43,7 @@ export function demoEntrance(title:string, content:string, status=200) {
 }
 
 export function policyPage(title:'Terms'|'Privacy', copy:string, preEntry:boolean) {
-  const content = `<p>${copy}</p><a href="/">Return to Our Ground</a>`;
+  const content = `<p>${copy}</p><p>Contact Our Ground at <a href="mailto:ourground-support@googlegroups.com">ourground-support@googlegroups.com</a> for privacy, account closure, listing corrections or security concerns. Please omit sensitive information.</p><a href="/">Return to Our Ground</a>`;
   return preEntry ? entrance(title,content,{policy:true}) : page(title,content);
 }
 

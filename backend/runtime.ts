@@ -86,7 +86,7 @@ export function productionDependencies(): Dependencies {
   const hostedSignInOnly = process.env.VERCEL_ENV==='production'||process.env.VERCEL==='1'&&!(process.env.VERCEL_ENV==='preview'&&process.env.VERCEL_PROJECT_ID==='prj_eU9xRSetSQYTbkAce2cYIR5zx8c2');
   const organizations: OrganizationDependencies = {
     features, candidateOrigin:process.env.V2_CANDIDATE_ORIGIN,
-    managementDisabled: hostedSignInOnly || features.personal,
+    managementDisabled: hostedSignInOnly || features.personal || process.env.V2_RELEASE_MODE === 'personal_only',
     configured: (!hostedSignInOnly||process.env.ACCOUNT_RELEASE_MODE==='signin_only'||features.personal) && mode === 'postgres' && Boolean(process.env.DATABASE_URL) && auth.configured,
     emailConfigured:auth.emailConfigured, verify: auth.verify, startEmail: auth.startEmail, revokeProvider: auth.revokeProvider,
     allowedOrigins: new Set(accountAllowedOrigins(process.env.ACCOUNT_ALLOWED_ORIGINS)),

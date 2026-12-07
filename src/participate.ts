@@ -1,4 +1,5 @@
 import './landing.css';
+import { apiRequest } from './api-client';
 import { mountGivingDiscovery } from './giving-discovery';
 import { arrow, element } from './ui';
 import { footer, header } from './navigation';
@@ -45,7 +46,15 @@ function givePage() {
     </section>`;
 }
 
-function organizationPage() {
+function organizationPage(enrollment = false) {
+  if (!enrollment) return `
+    <section class="og-entry-intro og-entry-intro--organizations" aria-labelledby="entry-title">
+      <div><p class="og-eyebrow">For organizations</p><h1 class="og-display" id="entry-title">Check your<br>public listing.</h1>
+        <p class="og-entry-lead">Find your listing in the public directory and report a correction. Organization enrollment and community-need submissions are currently closed.</p>
+        <div class="og-entry-actions"><a class="og-button og-button--dark" href="/support">Find your public listing ${arrow}</a></div>
+      </div><figure class="og-editorial-photo">${photograph('community-resource-exterior-editorial', '', true)}</figure>
+    </section><section class="og-entry-sections" id="listing-corrections"><h2 class="og-display">Report a correction.</h2>
+      <p>Send the listing URL and a public source for the change to <a href="mailto:ourground-support@googlegroups.com">ourground-support@googlegroups.com</a>.</p></section>`;
   return `
     <section class="og-entry-intro og-entry-intro--organizations" aria-labelledby="entry-title">
       <div><p class="og-eyebrow">For organizations</p>
@@ -72,6 +81,14 @@ export function mountParticipationPage(root: HTMLElement = element('#app')) {
   root.innerHTML = `<div class="og-entry">${header(organizations ? 'organizations' : 'give')}
     <main class="og-container og-entry-main" id="main" tabindex="-1">${organizations ? organizationPage() : givePage()}</main>${footer()}</div>`;
   initializePhotographs();
-  const dispose = organizations ? () => {} : mountGivingDiscovery(root.querySelector('#giving-discovery')!);
+  const controller = new AbortController();
+  if (organizations) {
+    void apiRequest<{ features?: { claims: boolean; management: boolean } }>('org/status', { signal: controller.signal }).then(status => {
+      if (controller.signal.aborted || !status.features?.claims || !status.features.management) return;
+      root.querySelector('main')!.innerHTML = organizationPage(true);
+      initializePhotographs();
+    }).catch(() => {});
+  }
+  const dispose = organizations ? () => controller.abort() : mountGivingDiscovery(root.querySelector('#giving-discovery')!);
   setPublicPageDisposer(dispose);
 }
