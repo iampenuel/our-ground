@@ -264,6 +264,7 @@
   .eden-hosted[data-surface=call] [data-live-actions]:not([hidden]) {
     display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); width:min(100%,24rem); gap:8px;
   }
+  .eden-hosted[data-surface=call] [data-live-interrupt] { grid-row:3; grid-column:1 / -1; justify-self:center; }
   .eden-hosted[data-surface=call] [data-live-clock] { grid-column:1 / -1; margin:0; color:var(--og-muted); }
   .eden-hosted[data-surface=call] [data-live-actions] > button { min-height:48px; padding:8px; border-radius:12px; justify-content:center; }
 }
