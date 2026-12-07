@@ -11,7 +11,7 @@ export function initializeWebApp() {
     let theme = document.querySelector<HTMLMetaElement>('meta[data-photo-theme]');
     if (photo && !theme) {
       theme = document.createElement('meta');
-      theme.name = 'theme-color'; theme.content = '#18211b'; theme.media = phoneQuery; theme.dataset.photoTheme = '';
+      theme.name = 'theme-color'; theme.content = '#202222'; theme.media = phoneQuery; theme.dataset.photoTheme = '';
       document.head.prepend(theme);
     } else if (!photo) theme?.remove();
     const statusBar = document.querySelector<HTMLMetaElement>('meta[name="apple-mobile-web-app-status-bar-style"]');

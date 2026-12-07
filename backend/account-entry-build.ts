@@ -1,17 +1,18 @@
 import type { Plugin } from 'vite';
 import { accountEntry } from '../shared/account-entry.ts';
 import { homepagePreviewStyle } from '../shared/homepage-preview.ts';
+import { phoneHomePhoto } from '../shared/home-photography.ts';
 import { phoneQuery } from '../src/phone-layout.ts';
 
 // The first matching theme color is used before the application mounts.
 function photographicDocument(html:string) {
   return html.replace('<html lang="en">','<html lang="en" data-photo-page>')
-    .replace('<meta name="theme-color"', `<meta name="apple-mobile-web-app-status-bar-style" media="${phoneQuery}" content="black-translucent"><meta name="theme-color" data-photo-theme media="${phoneQuery}" content="#18211b"><meta name="theme-color"`);
+    .replace('<meta name="theme-color"', `<meta name="apple-mobile-web-app-status-bar-style" media="${phoneQuery}" content="black-translucent"><meta name="theme-color" data-photo-theme media="${phoneQuery}" content="#202222"><meta name="theme-color"`);
 }
 
 function homeDocument(html:string) {
   return photographicDocument(html).replace('</head>',
-    '<link rel="preload" as="image" fetchpriority="high" media="(max-width:800px)" href="/images/our-ground/hero-courtyard-realistic-800.webp"></head>');
+    `<link rel="preload" as="image" fetchpriority="high" media="${phoneQuery}" href="${phoneHomePhoto.src}" imagesrcset="${phoneHomePhoto.srcset}" imagesizes="${phoneHomePhoto.sizes}"></head>`);
 }
 
 const documents = {'/account':'account/entry.html','/auth/callback':'auth/entry.html'} as const;

@@ -98,33 +98,34 @@ html:has(.og-focused-dialog[open]) { overflow:hidden; }
   .account-entry:has(#dialogGoogle) .preview { display:block; position:fixed; inset:0; filter:none; transform:none; background:var(--phone-paper); }
   .account-entry:has(#dialogGoogle) :is(.preview-header,.preview-copy,.preview-values) { display:none; }
   .account-entry:has(#dialogGoogle) .preview-hero {
-    display:block; height:calc(var(--phone-photo-height) + env(safe-area-inset-top)); min-height:0; background:#18211b;
+    display:block; height:calc(var(--entry-photo-height) + env(safe-area-inset-top)); min-height:0; background:var(--phone-night);
   }
   .account-entry:has(#dialogGoogle) .preview-hero picture { position:absolute; inset:0; height:100%; }
   .account-entry:has(#dialogGoogle) .preview-hero img { margin:0; width:100%; height:100%; object-fit:cover; object-position:right 56%; mask-image:none; }
   .account-entry:has(#dialogGoogle) .preview-hero picture::after {
-    background:linear-gradient(to bottom,#18211b 0px,#18211b env(safe-area-inset-top),transparent calc(env(safe-area-inset-top) + 88px));
+    background:linear-gradient(to bottom,var(--phone-night) 0px,var(--phone-night) env(safe-area-inset-top),transparent calc(env(safe-area-inset-top) + 84px));
   }
   .account-entry-dialog:has(#dialogGoogle) {
     display:flex; flex-direction:column;
     --visible:var(--entry-visible-height,100dvh);
     inset:auto 0 var(--entry-keyboard-inset,0px); margin:0; width:100%; max-width:none;
     height:max-content; max-height:calc(var(--visible) - env(safe-area-inset-top) - 4px);
-    min-height:max(0px,calc(var(--visible) - var(--phone-photo-height) - env(safe-area-inset-top) + 24px));
+    min-height:max(0px,calc(var(--visible) - var(--entry-photo-height) - env(safe-area-inset-top) + 24px));
     padding:32px var(--phone-edge) max(16px,env(safe-area-inset-bottom)); border:0;
     border-radius:24px 24px 0 0; background:var(--phone-paper); box-shadow:none;
   }
-  .account-entry-dialog:has(#dialogGoogle) .og-dialog-brand { font-size:1.25rem; }
+  .account-entry-dialog:has(#dialogGoogle) .og-dialog-brand { margin-top:auto; font-size:1.25rem; }
   .account-entry-dialog:has(#dialogGoogle) h2 { margin:12px 0 8px; font-size:clamp(2rem,9.5vw,2.375rem); }
   .account-entry-dialog:has(#dialogGoogle) .entry-description { font-size:1rem; line-height:1.5; }
   .account-entry-dialog:has(#dialogGoogle) :is(.dialog-actions,.password-entry,.entry-policies,[role=status]) { max-width:25rem; margin-inline:auto; }
   .account-entry-dialog:has(#dialogGoogle) > * { flex:none; }
   .account-entry-dialog:has(#dialogGoogle) .dialog-actions { width:100%; gap:8px; margin-block:24px 0; }
   .account-entry-dialog:has(#dialogGoogle) .dialog-actions > * { min-height:var(--phone-control); border-radius:var(--phone-radius); }
-  .account-entry-dialog:has(#dialogGoogle) .phone-email { display:block; background:#252a28; color:white; text-decoration:none; }
+  .account-entry-dialog:has(#dialogGoogle) .phone-email { display:block; background:var(--og-ink); color:white; text-decoration:none; }
   .account-entry-dialog:has(#dialogGoogle) [role=status] { min-height:1.5em; }
-  .account-entry-dialog:has(#dialogGoogle) .entry-policies { margin-top:auto; padding-top:16px; }
+  .account-entry-dialog:has(#dialogGoogle) .entry-policies { margin-block:0 auto; padding-top:4px; }
   .account-entry-dialog[data-email-mode] { display:flex; flex-direction:column; }
+  .account-entry-dialog[data-email-mode] .og-dialog-brand { margin-top:0; }
   .account-entry-dialog[data-email-mode] .password-entry { width:100%; margin-top:12px; }
   .account-entry-dialog[data-email-mode] .dialog-actions { order:2; margin-block:0; }
   .account-entry-dialog[data-email-mode] .entry-policies { order:3; margin-top:0; }

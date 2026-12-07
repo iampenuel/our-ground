@@ -218,6 +218,7 @@
   .unified-support .search-panel { padding:16px; gap:12px; border-radius:var(--phone-radius); }
   .unified-support :is(.search-button,.secondary-button,.category-filters button,.distance-field select) { min-height:var(--phone-control); border-radius:var(--phone-radius); }
   .unified-support .category-filters { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); width:100%; gap:4px; }
+  .unified-support .category-filters button[aria-pressed="true"],.unified-support .view-switch button[aria-pressed="true"] { background:var(--og-ink); border-color:var(--og-ink); color:white; }
   .unified-support .category-filters button { padding:6px 4px; min-width:0; font-size:.875rem; line-height:1.25; }
   .unified-support .results-toolbar { gap:8px; }
   .unified-support .discovery-card { border-radius:var(--phone-radius); padding:16px; }

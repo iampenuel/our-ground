@@ -1,4 +1,5 @@
 import './design-tokens.css';
+import { phoneLayout } from './phone-layout';
 import { initializeWebApp } from './web-app';
 initializeWebApp();
 import { initializeSiteNavigation } from './navigation';
@@ -13,7 +14,7 @@ if (redirect) {
   initializeSiteNavigation();
   // Public information pages share the floating agent. Account, staff and
   // authentication workflows never mount the assistant.
-  if (path === '/') {
+  if (path === '/' && !phoneLayout().matches) {
     const hero = document.createElement('link');
     hero.rel = 'preload'; hero.as = 'image'; hero.fetchPriority = 'high';
     hero.href = '/images/our-ground/hero-courtyard-realistic-' + (matchMedia('(max-width: 800px)').matches ? '800' : 'desktop') + '.webp';

@@ -115,7 +115,7 @@ nav { display:flex; flex-wrap:wrap; align-items:center; gap:.25rem; margin-top:.
 nav a { display:inline-flex; align-items:center; min-width:44px; min-height:44px; text-underline-offset:.18em; }
 :focus-visible { outline:3px solid #254f5b; outline-offset:3px; }
 @media (max-width: 767px), (orientation: landscape) and (max-height: 500px) and (max-width: 932px) and (pointer: coarse) {
-  .panel { padding:24px 20px; border-radius:16px; background:#faf9f5; }
+  .panel { padding:24px 20px; border-radius:16px; background:#f8f7f4; }
   .panel h1 { font-size:clamp(2rem,9vw,2.375rem); line-height:1.12; }
   .panel form { display:grid; grid-template-columns:1fr; gap:8px; }
   .panel button { width:100%; min-height:48px; border-radius:12px; font-size:1rem; }

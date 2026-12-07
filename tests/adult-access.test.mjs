@@ -73,7 +73,7 @@ test('the pre-entry photo exemption is exact, read-only, and never opens adjacen
    for(const extra of ['?path=eden','/suffix','.js'])assert.match(await (await adultGate(req(path+extra),config)).text(),/<h1>Age confirmation<\/h1>/);
    assert.equal((await adultGate(req(path,{method:'POST'}),config)).status,403);
  }
- for(const path of ['/assets/application.js','/images/our-ground/flowers-search.webp','/images/our-ground/hero-courtyard-realistic-desktop.webp','/images/our-ground/hero-courtyard-realistic-800.webp','/account','/ourground-build-evidence.json']){
+ for(const path of ['/assets/application.js','/images/our-ground/flowers-search.webp','/images/our-ground/hero-courtyard-realistic-desktop.webp','/images/our-ground/hero-courtyard-realistic-800.webp','/images/our-ground/home-courtyard-phone-720.webp','/images/our-ground/home-courtyard-phone-1200.webp','/account','/ourground-build-evidence.json']){
    const denied=await adultGate(req(path),config);
    assert.match(denied.headers.get('Cache-Control'),/no-store/);
    assert.match(await denied.text(),/<h1>Age confirmation<\/h1>/);

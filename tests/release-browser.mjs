@@ -24,6 +24,9 @@ try{
   await page.goto(base+'/');
   const hero=page.locator('.og-home-hero'),actions=hero.locator('.og-hero-actions');
   await hero.waitFor();
+  const photo=await hero.locator('.og-hero-photo img').evaluate(async img=>{await img.decode();return new URL(img.currentSrc).pathname;});
+  if(width<768) assert.match(photo,/home-courtyard-phone-(720|1200)\.webp$/);
+  else assert(!photo.includes('home-courtyard-phone'),'Tablet and desktop retain the approved source');
   const headline=await hero.getByRole('heading',{level:1}).innerText();
   if(width<768){
     assert.equal(headline.replace(/\s+/g,' '),'Stronger communities grow here.');
