@@ -15,6 +15,7 @@ export async function performEdenVisibleAction<T>(target:EdenUiTarget,label:stri
   if(typeof document==='undefined'||!document.body)return operate(signal);
   const operationId=crypto.randomUUID();
   const emit=(phase:string,node?:HTMLElement)=>{const rect=node?.getBoundingClientRect();document.dispatchEvent(new CustomEvent('eden:visible-action',{detail:{operationId,correlationId:activeEdenTurnCorrelationId(),phase,target:structuredClone(target),...(rect?{rect:{x:rect.x,y:rect.y,width:rect.width,height:rect.height}}:{})}}));};
+  document.dispatchEvent(new Event('eden:before-page-action'));
   const element=resolveEdenUiTarget(target);if(!element)throw Error('That interface control is unavailable. Please use the current page.');
   const interrupt=new AbortController(),combined=AbortSignal.any([signal,interrupt.signal]);
   const previous=activeVisual;activeVisual=interrupt;

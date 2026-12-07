@@ -7,7 +7,7 @@ export function mapLongitude(longitude:number, anchor:number) {
   const delta = longitude - anchor;
   return Math.abs(delta) <= 180 ? longitude : longitude + (delta < 0 ? 360 : -360);
 }
-export type SupportMap = {update(items:SupportMapPoint[],center?:Center):void;select(id:string|null,reveal?:boolean):void;resize():void;destroy():void;getCenter?():Center;setLocationPicking?(choose:((point:Center)=>void)|null):void};
+export type SupportMap = {update(items:SupportMapPoint[],center?:Center):void;select(id:string|null,reveal?:boolean):void;resize():void;destroy():void;setSheetPadding?(bottom:number,selected:string|null):void;getCenter?():Center;setLocationPicking?(choose:((point:Center)=>void)|null):void};
 type SDK = Pick<typeof MapLibre,'Map'|'Marker'|'NavigationControl'|'AttributionControl'|'LngLatBounds'>;
 
 /** Lazy, single renderer. The list remains independent of WebGL and tile availability. */
@@ -69,6 +69,12 @@ export async function mountSupportMap(sdk:SDK,container:HTMLElement,key:string,s
     select(id,reveal=false) {
       if(destroyed)return;
       for(const e of entries){e.button.dataset.selected=String(e.id===id);e.button.setAttribute('aria-pressed',String(e.id===id));if(reveal&&e.id===id)map.panTo(e.coords,{duration:0});}
+    },
+    setSheetPadding(bottom,selected){
+      if(destroyed)return;
+      map.setPadding({top:0,left:0,right:0,bottom});
+      const entry=entries.find(point=>point.id===selected);
+      if(entry&&bottom>0)map.panTo(entry.coords,{duration:0});
     },
     getCenter(){const point=map.getCenter();return{latitude:point.lat,longitude:((point.lng+180)%360+360)%360-180};},
     setLocationPicking(choose){if(destroyed)return;choosePoint=choose;map.getCanvas().style.cursor=choose?'crosshair':'';if(choose)container.append(crosshair);else crosshair.remove();},

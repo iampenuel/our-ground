@@ -401,8 +401,53 @@ try {
   await onboarding.waitFor({state:'detached'});
   assert.deepEqual(personalFor(user).preferences.interests,['find','give']);
   assert.equal(personalFor(user).preferences.onboarding,'completed');
+  await page.locator('.account-entry').waitFor({state:'detached'});
   assert.equal(await page.locator('.account-entry').count(),0);
   assert.notEqual(await page.evaluate(()=>getComputedStyle(document.documentElement).overflow),'hidden');
+  // The phone email path uses the installed SDK, a confirmed fixture identity and
+  // real PKCE challenge verification. These requests stay on the fixture provider.
+  await page.evaluate(()=>{localStorage.clear();sessionStorage.clear();});
+  await page.setViewportSize({width:390,height:844});
+  let passwordAttempts=0,emailChallenge='',updated=false;
+  await page.route(provider+'/**',async route=>{
+    const url=new URL(route.request().url());
+    if(url.pathname==='/auth/v1/token'&&url.searchParams.get('grant_type')==='password'){
+      const body=route.request().postDataJSON();assert.equal(body.email,user.email);passwordAttempts++;
+      if(passwordAttempts===1)return route.fulfill({status:400,json:{error_code:'invalid_credentials',msg:'Invalid login credentials'}});
+      return route.fulfill({json:{user,access_token:issue(user,3600),refresh_token:'local-test-refresh',expires_in:3600,token_type:'bearer'}});
+    }
+    if(url.pathname==='/auth/v1/recover'||url.pathname==='/auth/v1/signup'){
+      const body=route.request().postDataJSON();assert.equal(url.searchParams.get('redirect_to'),origin+'/auth/callback');
+      assert.equal(body.code_challenge_method,'s256');emailChallenge=body.code_challenge;
+      return route.fulfill({json:url.pathname.endsWith('signup')?user:{}});
+    }
+    if(url.pathname==='/auth/v1/token'&&emailChallenge){
+      assert.equal(createHash('sha256').update(route.request().postDataJSON().code_verifier).digest('base64url'),emailChallenge);
+      return route.fulfill({json:{user,access_token:issue(user,3600),refresh_token:'local-test-refresh',expires_in:3600,token_type:'bearer'}});
+    }
+    if(url.pathname==='/auth/v1/user'&&route.request().method()==='PUT'){
+      updated=Boolean(route.request().postDataJSON().password);return route.fulfill({json:user});
+    }
+    return route.fallback();
+  });
+  const phoneForm=page.locator('[data-password-form]');
+  await page.goto(origin+'/account');await page.getByRole('button',{name:'Sign in with email'}).click();
+  await phoneForm.getByLabel('Email address').fill(user.email);await phoneForm.getByLabel('Password',{exact:true}).fill('Local fixture only 1');
+  await phoneForm.locator('[data-show-password]').click();assert.equal(await phoneForm.locator('[name=password]').getAttribute('type'),'text');
+  await phoneForm.getByRole('button',{name:'Sign in',exact:true}).click();await page.getByText(/Sign-in failed/).waitFor();
+  assert(await page.locator('[data-guest]').isVisible());
+  await phoneForm.getByRole('button',{name:'Sign in',exact:true}).click();await page.locator('#savedResources').waitFor();
+  await page.evaluate(()=>{localStorage.clear();sessionStorage.clear();});await page.reload();
+  await page.getByRole('button',{name:'Sign in with email'}).click();await phoneForm.getByRole('button',{name:'Create account'}).click();
+  await phoneForm.getByLabel('Email address').fill(user.email);await phoneForm.getByLabel('Password',{exact:true}).fill('Local fixture only 2');
+  await phoneForm.getByRole('button',{name:'Create account'}).click();await page.getByText(/Check your email for a confirmation link/).waitFor();
+  await phoneForm.getByRole('button',{name:'Back to sign-in'}).click();await page.getByRole('button',{name:'Sign in with email'}).click();
+  await phoneForm.getByRole('button',{name:'Forgot password?'}).click();await phoneForm.getByLabel('Email address').fill(user.email);
+  await phoneForm.getByRole('button',{name:'Send recovery email'}).click();await page.getByText(/If the address is eligible/).waitFor();
+  await page.goto(origin+'/auth/callback?code=synthetic_email_recovery_code');await page.getByRole('heading',{name:'Choose a new password'}).waitFor();
+  await phoneForm.getByLabel('Password',{exact:true}).fill('Local fixture only 3');await phoneForm.getByRole('button',{name:'Save password'}).click();
+  await page.locator('#savedResources').waitFor();assert(updated);
+  console.log('PASS phone email: password denial and success, registration, recovery, bound callback, replacement password and guest access.');
   console.log('PASS V2: synthetic provider, real SDK/browser: exact PKCE challenge, callback scrub, request return, session refresh, pending request without listing access, admin denial, cross-tab account change, logout and replay denial.');
 } finally {
   await browser?.close();

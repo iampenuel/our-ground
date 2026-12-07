@@ -16,9 +16,30 @@ export function isGoogleSignInConfigured() {
   return isSignInConfigured() && !fixtureBrowser() && import.meta.env.VITE_GOOGLE_AUTH_ENABLED==='true'
     && exactAuthOrigins(import.meta.env.VITE_ACCOUNT_ALLOWED_ORIGINS).includes(window.location.origin);
 }
+const emailLinkKey='ourground.email.pkce.pending';
+type EmailFlow = {kind:'register'|'recover'; flowId?:string};
+let emailFlow:EmailFlow|undefined;
+export async function beginEmailLink(kind:'register'|'recover',email:string,password:string) {
+  if(!isGoogleSignInConfigured()||emailFlow)throw Error('Email sign-in is unavailable.');
+  const flow:EmailFlow={kind};
+  emailFlow=flow;sessionStorage.removeItem(pendingGoogleKey);
+  const callback=location.origin+'/auth/callback';
+  try {
+    const result=kind==='register'
+      ? await authClient().auth.signUp({email,password,options:{emailRedirectTo:callback}})
+      : await authClient().auth.resetPasswordForEmail(email,{redirectTo:callback});
+    if(result.error)throw result.error;
+    if(result.data&&'session' in result.data&&result.data.session)return true;
+    if(!validGoogleFlowId(flow.flowId))throw Error('Could not match this email request.');
+    localStorage.setItem(emailLinkKey,JSON.stringify({origin:location.origin,kind,flowId:flow.flowId,startedAt:Date.now(),nonce:crypto.randomUUID()}));
+    return false;
+  }finally{emailFlow=undefined;}
+}
 const sessionStorageAdapter={
   getItem(key:string) { const value=window.localStorage.getItem(key);if(value===null)return null;const cleaned=withoutProviderCredentials(value);if(cleaned!==value)window.localStorage.setItem(key,cleaned);return cleaned; },
-  setItem(key:string,value:string) { window.localStorage.setItem(key,withoutProviderCredentials(value)); },
+  setItem(key:string,value:string) { window.localStorage.setItem(key,withoutProviderCredentials(value));
+    // The SDK returns no flow ID from recovery. Remember only its per-request slot ID.
+    if(emailFlow){const slot=/-flow-([A-Za-z0-9_-]{8,64})-code-verifier$/.exec(key);if(slot)emailFlow.flowId=slot[1];} },
   removeItem(key:string) { window.localStorage.removeItem(key); }
 };
 export function authClient() {
@@ -66,7 +87,7 @@ export async function signInWithGoogle(requestAccess: boolean | AccountIntent = 
   } catch { window.sessionStorage.removeItem(pendingGoogleKey);throw new Error('Google sign-in could not be started. Please try again.'); }
 }
 /** Only the locally initiated PKCE callback may exchange a code; return is fixed. */
-export async function finishAuthCallback(): Promise<AccountIntent | void> {
+export async function finishAuthCallback(): Promise<AccountIntent | 'password-recovery' | void> {
   const url=new URL(window.location.href);
   let pending:PendingGoogle|null=null;
   try { pending=JSON.parse(window.sessionStorage.getItem(pendingGoogleKey)??'null'); }catch{ /* Missing or corrupted state fails closed. */ }
@@ -76,6 +97,19 @@ export async function finishAuthCallback(): Promise<AccountIntent | void> {
   // Scrub credentials/error details before any exchange, rendering, or further requests.
   window.history.replaceState(null,'','/account');
   window.sessionStorage.removeItem(pendingGoogleKey);
+  if(callback && !pending && isGoogleSignInConfigured()){
+    let link: (PendingGoogle & {kind:string})|null=null;
+    try{link=JSON.parse(localStorage.getItem(emailLinkKey)??'null');}catch{/* No matching email request. */}
+    if(link&&['register','recover'].includes(link.kind)&&validGoogleFlowId(link.flowId)&&link.origin===url.origin&&Number.isFinite(link.startedAt)&&Date.now()>=link.startedAt&&Date.now()-link.startedAt<3600000){
+      const code=googleCallbackCode(url,link,true,Date.now(),3600000);
+      if(code){
+        const {data,error}=await authClient().auth.exchangeCodeForSession(code,{flowId:link.flowId});
+        if(error||!data.session||!data.user?.email_confirmed_at)throw Error('This email link is invalid or expired. Request a new link in this browser.');
+        localStorage.removeItem(emailLinkKey);
+        return link.kind==='recover'&&'redirectType' in data&&data.redirectType==='recovery'?'password-recovery':{destination:'/account'};
+      }
+    }
+  }
   let code:string|null;
   try { code=googleCallbackCode(url,pending,isGoogleSignInConfigured()); }
   catch {

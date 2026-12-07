@@ -1,10 +1,13 @@
+import {phoneLayout} from '../../phone-layout.ts';
 type IntroductionOptions={homepage?:boolean;launcher?:HTMLElement;reducedMotion?:boolean};
 
-/** The invitation belongs to this page load. Dismissal never uses storage. */
+/** A dismissed phone invitation stays dismissed for this tab. */
 export function mountEdenIntroduction(card:HTMLElement,dismissButton:HTMLButtonElement,options:IntroductionOptions={}){
   let dismissed=false,open=false,disposed=false,allowed=options.homepage??true;
+  const phone=typeof window!=='undefined'&&typeof window.matchMedia==='function'&&phoneLayout().matches;
+  if(phone)try{dismissed=sessionStorage.getItem('og.eden.intro-dismissed')==='1';}catch{/* Optional tab storage. */}
   const render=()=>{card.hidden=disposed||dismissed||open||!allowed;};
-  const onDismiss=(event:Event)=>{event.stopPropagation();dismissed=true;render();};
+  const onDismiss=(event:Event)=>{event.stopPropagation();dismissed=true;if(phone)try{sessionStorage.setItem('og.eden.intro-dismissed','1');}catch{/* Optional. */}render();};
   dismissButton.addEventListener('click',onDismiss);
   render();
   const animations:Animation[]=[];

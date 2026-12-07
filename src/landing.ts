@@ -14,7 +14,7 @@ root.innerHTML = `
       <section class="og-home-hero" aria-labelledby="home-title">
         ${photograph('hero-courtyard-realistic-desktop', 'og-hero-photo', true)}
         <div class="og-container og-hero-body">
-          <h1 class="og-display" id="home-title">Stronger<br>communities<br>grow here.</h1>
+          <h1 class="og-display" id="home-title">Stronger<br> communities<br> grow here.</h1>
           <p class="og-hero-description">Connecting people with local food, healthcare, and essential support — and the people and organizations who make it possible.</p>
           <div class="og-hero-actions"><a class="og-button og-button--light" href="/support">Find support near you ${arrow}</a><a class="og-button og-button--outline" href="/give">Give support ${arrow}</a></div>
         </div>

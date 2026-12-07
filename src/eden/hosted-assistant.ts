@@ -9,6 +9,8 @@ import {mountEdenIntroduction} from './runtime/introduction.ts';
 import {HostedTurnError,hostedResponseError,textEndpoint,transportError} from './hosted-errors.ts';
 import {startTurnTrace} from './turn-diagnostic.ts';
 
+import { phoneLayout } from '../phone-layout';
+import { mountPhoneDock } from './phone-dock';
 const noticeKey='og.eden.notice',voiceKey='og.eden.deviceVoice';
 const pageNames={home:'Our Ground',support:'Find Support',give:'Give Support',organizations:'For Organizations',about:'About',privacy:'Privacy',discover:'Discovery',resource:'Resource details'};
 function stored(key:string){try{return sessionStorage.getItem(key)??'';}catch{return '';}}
@@ -26,7 +28,7 @@ export function mountHostedEden(host:HTMLElement) {
   const mic=get<HTMLButtonElement>('[data-call]'),voiceSelect=get<HTMLSelectElement>('#eden-read-voice');
   const age=get<HTMLInputElement>('[data-adult]'),privacy=get<HTMLInputElement>('[data-hosted-consent]');
   const consent=get('.eden-consent'),settings=get('.eden-settings'),settingsButton=get('[data-settings]');
-  const conversation=createHostedConversation(),mobile=matchMedia('(max-width:767px)');
+  const conversation=createHostedConversation(),mobile=phoneLayout();
   let session:string|undefined,expires=0,generation=0,eligibilityRevision=0;
   let eligible=false,denied=false,privacyAccepted=false,navigationOnly=false,expanded=false,inertApp:HTMLElement|undefined,priorInert=false;
   let live:ReturnType<typeof import('./hosted-live')['mountHostedLive']>|undefined,liveActive=false,liveLoading=false;
@@ -37,13 +39,29 @@ export function mountHostedEden(host:HTMLElement) {
   let forgetTimer:ReturnType<typeof setTimeout>|undefined;
   let voicePreference=stored(voiceKey);
 
+  const dock=mountPhoneDock(host,mobile,()=>show(true),()=>show(false));
+  const more=host.querySelector<HTMLButtonElement>('[data-live-more]');
+  const options=host.querySelector<HTMLElement>('#eden-call-options');
+  const setMore=(open:boolean)=>{if(options)options.hidden=!open;more?.setAttribute('aria-expanded',String(open));};
+  more?.addEventListener('click',()=>setMore(Boolean(options?.hidden)));
+  host.querySelector('[data-call-chat]')?.addEventListener('click',()=>{host.dataset.surface='chat';setMore(false);dock.sync();get('[data-minimize]').focus();});
+  host.querySelector('[data-call-minimize]')?.addEventListener('click',()=>show(false));
+  const latest=get<HTMLButtonElement>('[data-latest]');
+  latest.onclick=()=>{body.scrollTop=body.scrollHeight;latest.hidden=true;log.lastElementChild?.querySelector<HTMLElement>('button')?.focus({preventScroll:true});};
+  function beforeAction(){if(mobile.matches&&!panel.hidden)show(false,false);}
+  document.addEventListener('eden:before-page-action',beforeAction);
   function notify(text=''){status.hidden=!text;status.textContent=text;}
   function controls(){
     get('.eden-welcome').hidden=Boolean(log.childElementCount||pending||liveActive||liveLoading);
     get<HTMLButtonElement>('[data-send]').disabled=!input.value.trim()||Boolean(pending||accepting||dictation);
     get('[data-send]').hidden=Boolean(turn||playback);
     mic.disabled=Boolean(turn||pending||accepting||playback||liveActive||liveLoading);
-    input.disabled=liveActive||liveLoading;
+    input.disabled=(liveActive||liveLoading)&&!mobile.matches;
+    get<HTMLButtonElement>('[data-send]').disabled ||= liveActive||liveLoading;
+    get('[data-pending]').hidden=!turn;
+    dock.sync();
+    if(!liveActive)setMore(false);
+    if(panel.hidden&&liveActive)introduction.temporarilyHide();
     const liveStart=host.querySelector<HTMLButtonElement>('[data-live-start]');
     if(liveStart)liveStart.disabled=Boolean(turn||dictation||playback||pending||accepting||liveLoading);
     mic.setAttribute('aria-pressed',String(Boolean(dictation)));
@@ -61,7 +79,14 @@ export function mountHostedEden(host:HTMLElement) {
     const follow=body.scrollHeight-body.scrollTop-body.clientHeight<64;
     const row=document.createElement('div'),p=document.createElement('p');row.className='eden-message'+(user?' command':'');row.setAttribute('aria-label',user?'You':'Eden');
     p.textContent=text;row.append(p);log.append(row);while(log.childElementCount>16)log.firstElementChild?.remove();
-    controls();if(user||follow)body.scrollTop=body.scrollHeight;
+    if(!user&&mobile.matches){
+      row.id='eden-reply-'+crypto.randomUUID();
+      const feedback=document.createElement('button');feedback.type='button';feedback.className='phone-eden eden-feedback';
+      feedback.textContent='Helpful';feedback.setAttribute('aria-label','Mark this reply helpful');feedback.setAttribute('aria-controls',row.id);feedback.setAttribute('aria-pressed','false');
+      feedback.onclick=()=>{const on=feedback.getAttribute('aria-pressed')!=='true';feedback.setAttribute('aria-pressed',String(on));feedback.textContent=on?'✓ Helpful':'Helpful';};
+      row.append(feedback);
+    }
+    controls();if(follow){body.scrollTop=body.scrollHeight;latest.hidden=true;}else if(!user)latest.hidden=false;
     return row;
   }
   function context(){const route=edenLocalPageContext().route;get('[data-context]').textContent=pageNames[route];introduction.setPageAllowed(route==='home');}
@@ -166,7 +191,7 @@ export function mountHostedEden(host:HTMLElement) {
   function forget(){
     clearTimeout(forgetTimer);generation++;eligibilityRevision++;cancelConsent();retryDraft=undefined;
     live?.end();stopDictation();stopPlayback();stopTurn();endSession();conversation.clear();clearEdenRememberedSearch();
-    log.replaceChildren();input.value='';lastReply=undefined;get('.eden-unread').hidden=true;portrait.state('idle');notify();controls();
+    log.replaceChildren();latest.hidden=true;input.value='';lastReply=undefined;get('.eden-unread').hidden=true;portrait.state('idle');notify();controls();
   }
   function touch(){clearTimeout(forgetTimer);forgetTimer=setTimeout(forget,15*60_000);}
   async function send(){
@@ -185,7 +210,7 @@ export function mountHostedEden(host:HTMLElement) {
     try{
       const aiAvailable=await startSession(controller.signal,trace.diagnostic.correlationId);controller.signal.throwIfAborted();
       notify(aiAvailable?'Thinking…':'AI chat is unavailable. Checking page commands…');
-      const result=await conversation.run({text,signal:controller.signal,request,onStatus:(label:string)=>{if(id!==generation)return;if(label==='Using the page control…'){portrait.state('searching');if(mobile.matches&&!panel.hidden)show(false);}notify(label);},onAction:()=>{actionStarted=true;},aiAvailable},trace);
+      const result=await conversation.run({text,signal:controller.signal,request,onStatus:(label:string)=>{if(id!==generation)return;if(label==='Using the page control…'){portrait.state('searching');beforeAction();}notify(label);},onAction:()=>{actionStarted=true;},aiAvailable},trace);
       if(id!==generation)return;portrait.state(result.outcome==='confirmed'?'success':result.outcome==='clarification'?'clarifying':'unable');lastReply=result;message(result.reply);if(panel.hidden)get('.eden-unread').hidden=false;notify(aiAvailable?'':'AI chat is unavailable. Page commands still work.');
     }catch(e){
       const error=transportError(e);
@@ -247,12 +272,12 @@ export function mountHostedEden(host:HTMLElement) {
     liveLoading=true;const epoch=generation;controls();
     try{
       const {mountHostedLive}=await import('./hosted-live');
-      if(generation!==epoch||panel.hidden)return;
+      if(generation!==epoch||(!mobile.matches&&panel.hidden))return;
       live??=mountHostedLive(host,{request,session:startSession,portrait,changed:active=>{liveActive=active;controls();},
         release:(callId,reference)=>{if(!session)return Promise.resolve(401);return callRelease=fetch('/api/v1/eden/hosted/live/end',{method:'POST',credentials:'same-origin',keepalive:true,signal:AbortSignal.timeout(6000),
           headers:{'Content-Type':'application/json','x-eden-correlation-id':reference,Authorization:'Bearer '+session},body:JSON.stringify({callId,noticeVersion:EDEN_NOTICE_VERSION})}).then(r=>r.status);}
       });
-      live.prompt();
+      host.dataset.surface='call';dock.sync();void live.prompt();
     }catch{notify('Voice calls are unavailable. You can still type.');}
     finally{liveLoading=false;controls();}
   }
@@ -264,13 +289,18 @@ export function mountHostedEden(host:HTMLElement) {
     if(!modal&&inertApp){inertApp.inert=priorInert;inertApp=undefined;}
     host.classList.toggle('eden-short-viewport',(window.visualViewport?.height??innerHeight)<430);
     const viewport=window.visualViewport;
+    host.classList.toggle('eden-keyboard-open',Boolean(viewport && innerHeight-viewport.height>100));
     if(viewport){host.style.setProperty('--eden-viewport-height',viewport.height+'px');host.style.setProperty('--eden-viewport-top',viewport.offsetTop+'px');}
   }
   function show(open:boolean,focus=true){
     panel.hidden=!open;launch.hidden=open;portrait.show(open);if(open)get('.eden-unread').hidden=true;launch.setAttribute('aria-expanded',String(open));document.body.classList.toggle('eden-assistant-open',open);
-    if(open){introduction.temporarilyHide();touch();void refreshEligibility();context();if(focus)get('[data-expand]').focus({preventScroll:true});}
-    else{introduction.restore();live?.end();stopDictation();stopPlayback();cancelConsent();notify();if(showingSettings)showSettings(false);launch.focus({preventScroll:true});}
-    layout();controls();
+    if(open){introduction.temporarilyHide();touch();void refreshEligibility();context();if(focus)get(mobile.matches?'[data-minimize]':'[data-expand]').focus({preventScroll:true});}
+    else {
+      introduction.restore();
+      if(!mobile.matches){live?.end();stopDictation();stopPlayback();cancelConsent();notify();if(showingSettings)showSettings(false);}
+      if(focus||panel.contains(document.activeElement))launch.focus({preventScroll:true});
+    }
+    layout();controls();document.dispatchEvent(new Event('eden:presentation'));
   }
   function keydown(e:KeyboardEvent){
     if(panel.hidden||e.defaultPrevented)return;
@@ -303,7 +333,7 @@ export function mountHostedEden(host:HTMLElement) {
   input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();void send();}});
   panel.addEventListener('keydown',keydown);mobile.addEventListener('change',layout);window.visualViewport?.addEventListener('resize',layout);window.visualViewport?.addEventListener('scroll',layout);
   document.addEventListener('visibilitychange',hide);
-  window.addEventListener('pagehide',()=>{forget();introduction.dispose();live?.dispose();portrait.dispose();if(inertApp)inertApp.inert=priorInert;unsubscribe();window.speechSynthesis?.removeEventListener('voiceschanged',populateVoices);document.removeEventListener('visibilitychange',hide);mobile.removeEventListener('change',layout);window.visualViewport?.removeEventListener('resize',layout);window.visualViewport?.removeEventListener('scroll',layout);},{once:true});
+  window.addEventListener('pagehide',()=>{document.removeEventListener('eden:before-page-action',beforeAction);dock.dispose();forget();introduction.dispose();live?.dispose();portrait.dispose();if(inertApp)inertApp.inert=priorInert;unsubscribe();window.speechSynthesis?.removeEventListener('voiceschanged',populateVoices);document.removeEventListener('visibilitychange',hide);mobile.removeEventListener('change',layout);window.visualViewport?.removeEventListener('resize',layout);window.visualViewport?.removeEventListener('scroll',layout);},{once:true});
   window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
   controls();if(new URLSearchParams(location.search).get('eden')==='1')show(true,false);
 }

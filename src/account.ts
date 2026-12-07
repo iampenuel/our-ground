@@ -1,5 +1,7 @@
 import { mountOpportunityWorkspace } from './opportunity-workspace';
 import { signInDialog, hideAccountPreview } from './focused-dialog';
+import { emailAccountPanel } from './email-account';
+import { phoneLayout } from './phone-layout';
 import { entryExplanation } from '../shared/account-entry.ts';
 import { renderPersonalAccount, clearPersonalAccount } from './personal-account';
 import { validateAccountIntent } from '../shared/account-intent.ts';
@@ -64,6 +66,9 @@ const logout = element<HTMLButtonElement>('#signOut'), retry = element<HTMLButto
 const requestAccess = () => new URLSearchParams(location.search).get('intent') === 'request';
 let features:V2Features={personal:false,claims:false,management:false,opportunities:false,review:false};
 let onboardingAfterSignIn=false;
+const entryViewport=phoneLayout();
+function resizeEntry(){const dialog=document.querySelector<HTMLDialogElement>('.account-entry-dialog:has(#dialogGoogle)');const title=dialog?.querySelector('h2');if(title&&!dialog?.dataset.emailMode&&['Sign in','Welcome back'].includes(title.textContent??''))title.textContent=entryViewport.matches?'Welcome back':'Sign in';}
+entryViewport.addEventListener('change',resizeEntry);
 
 let managementEnabled = false, requestFocused = false, accountReady = false, currentUser: string | undefined;
 let generation = 0, controller: AbortController | null = null, disposed = false, email = '', signingIn = false, emailEnabled=false;
@@ -97,13 +102,19 @@ function continueAsGuest() {
   location.replace(destination);
 }
 
+async function afterPasswordSignIn(){
+  const intent=queuedAccountIntent();
+  if(intent?.save){await apiRequest('org/personal/save',{method:'POST',body:JSON.stringify(intent.save)},true);queuedAccountIntent(true);location.replace(intent.destination);return;}
+  if(intent&&intent.destination!=='/account'){queuedAccountIntent(true);location.replace(intent.destination);return;}
+  await refresh();
+}
 type EntryState = 'checking' | 'ready' | 'unavailable';
 function updateEntry(state:EntryState, message = '') {
   const dialog = signInDialog(continueAsGuest);
   const title = dialog.querySelector('h2')!;
   const description = dialog.querySelector<HTMLElement>('.entry-description')!;
   if (state !== 'checking' || title.textContent !== 'Returning to your account') {
-    title.textContent = 'Sign in';
+    title.textContent = phoneLayout().matches ? 'Welcome back' : 'Sign in';
     description.textContent = queuedAccountIntent()?.save ? 'Continue with Google to save this item to your account.'
       : requestAccess() && managementEnabled ? 'Continue with Google to request access for your organization.' : entryExplanation;
   }
@@ -111,6 +122,7 @@ function updateEntry(state:EntryState, message = '') {
   button.hidden = state === 'unavailable';
   button.disabled = state !== 'ready';
   button.onclick = beginGoogle;
+  emailAccountPanel(dialog,state==='ready',afterPasswordSignIn);
   const retryButton = dialog.querySelector<HTMLButtonElement>('[data-entry-retry]')!;
   retryButton.hidden = state !== 'unavailable';
   retryButton.onclick = () => { retryButton.disabled = true; void (retrySave ?? refresh)().finally(() => {retryButton.disabled = false;}); };
@@ -152,7 +164,7 @@ async function refresh(entryError?: string) {
   accountReady = false; emailEnabled = false;
   clearPrivate(); retry.hidden = true; google.hidden=true; logout.hidden = true; emailForm.hidden = true; codeForm.hidden = true;
   if (!isSignInConfigured()) { revealWorkspace(); setStatus(entryError ?? unavailableMessage, entryError ? 'error' : 'info'); return; }
-  if (isGoogleSignInConfigured()) updateEntry('checking', 'Checking your account…');
+  if (isGoogleSignInConfigured()&&!currentUser) updateEntry('checking', 'Checking your account…');
   setStatus('Checking your account…', 'loading');
   try {
     const availability = await apiRequest<{ configured: boolean; email_enabled:boolean; management_enabled?:boolean; features?:V2Features }>('org/status', { signal });
@@ -274,12 +286,15 @@ const unsubscribe = isSignInConfigured() ? onSessionChange((event, session) => {
   }
   else if (event === 'SIGNED_IN' && !initializing && !signingIn && session?.user.id !== currentUser) void refresh();
 }) : () => {};
-window.addEventListener('pagehide', () => { disposed = true; invalidate(); clearPrivate(); emailForm.reset(); codeForm.reset(); claimForm.reset(); email=''; google.hidden=true; logout.hidden=true; unsubscribe(); });
+window.addEventListener('pagehide', () => { disposed = true;entryViewport.removeEventListener('change',resizeEntry); invalidate(); clearPrivate(); emailForm.reset(); codeForm.reset(); claimForm.reset(); email=''; google.hidden=true; logout.hidden=true; unsubscribe(); });
 window.addEventListener('pageshow', event => { if (event.persisted) window.location.reload(); });
 if (isGoogleSignInConfigured()) updateEntry('checking','Checking your account…');
 void callbackCompletion.then(async intent => {
   initializing = false;
   if (disposed) return;
+  if(intent==='password-recovery'){
+    const dialog=signInDialog(continueAsGuest);emailAccountPanel(dialog,true,afterPasswordSignIn,true);return;
+  }
   if (intent?.save) {
     const current = generation;
     const save = async () => {
