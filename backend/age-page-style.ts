@@ -23,6 +23,7 @@ ${homepagePreviewStyle}
 }
 .panel--policy { width:min(100%,35rem); }
 .panel--policy > a { display:inline-flex; align-items:center; min-height:44px; margin-top:.75rem; text-underline-offset:.18em; }
+.panel--policy > .support-email { display:flex; width:fit-content; max-width:100%; overflow-wrap:anywhere; }
 .panel p { margin:0; }
 .demo-entry, .panel--demo > a {
   display:inline-flex;

@@ -57,7 +57,7 @@ try {
   const confirmationWidth=(await p.locator('.panel').boundingBox()).width;
   for(const title of ['Terms','Privacy']){
    await p.getByRole('link',{name:title,exact:true}).click();
-   await checkEntrance(p,title,['Return to Our Ground','Terms','Privacy']);
+   await checkEntrance(p,title,['ourground-support@googlegroups.com','Return to Our Ground','Terms','Privacy']);
    assert((await p.locator('.panel--policy').boundingBox()).width>=confirmationWidth);
    await p.getByRole('link',{name:'Return to Our Ground'}).click();
    await p.getByRole('heading',{name:ageTitle,exact:true}).waitFor();

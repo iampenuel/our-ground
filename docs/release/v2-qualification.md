@@ -1,6 +1,8 @@
 # V2 qualification — December 4, 2026
 
-**Decision: qualified for protected owner/pilot review; hold public cutover.** Production has not changed. Physical iPhone/assistive-technology acceptance, actual organization onboarding, review staffing and provider eligibility for the intended pilot remain release gates. This is a working integrated candidate, not evidence of broad operational readiness.
+The [December 6 personal-account update](#personal-account-phase-december-6) records the production database changes and the restricted Phase 1 scope.
+
+**December 4 decision: qualified for protected owner/pilot review; hold public cutover.** Production was unchanged on December 4. Physical iPhone/assistive-technology acceptance, actual organization onboarding, review staffing and provider eligibility for the intended pilot remain release gates. This is a working integrated candidate, not evidence of broad operational readiness.
 
 ## Candidate and source
 
