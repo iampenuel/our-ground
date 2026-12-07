@@ -1,7 +1,7 @@
 import { homepagePreview } from './homepage-preview.ts';
 
 export const phoneEntryExplanation = 'Save resources for later.';
-export const entryExplanation = 'Save resources and discover ways to give. Continue with Google to sign in or create an account.';
+export const entryExplanation = 'Save resources and discover ways to give.';
 
 // This document fragment is identical for every visitor. No callback or session data enters the HTML.
 export function accountEntryPanel(callback = false) {
@@ -11,7 +11,7 @@ export function accountEntryPanel(callback = false) {
       <p class="entry-description">${callback ? 'Please wait while we check your sign-in.' : `<span class="wide-copy">${entryExplanation}</span><span class="phone-copy">${phoneEntryExplanation}</span>`}</p>
       <div class="dialog-actions">
         <button class="google-signin" id="dialogGoogle" type="button" disabled><img src="/attribution/google-signin-g.png" width="20" height="20" alt="">Continue with Google</button>
-        <button class="secondary-button phone-email" data-email-entry type="button" disabled>Sign in with email</button>
+        <button class="secondary-button" data-email-entry type="button" disabled>Sign in with email</button>
         <button class="search-button" data-entry-retry type="button" hidden>Try again</button>
         <a class="entry-guest" data-guest href="/">Continue as guest</a>
       </div>

@@ -407,6 +407,17 @@ try {
   // The phone email path uses the installed SDK, a confirmed fixture identity and
   // real PKCE challenge verification. These requests stay on the fixture provider.
   await page.evaluate(()=>{localStorage.clear();sessionStorage.clear();});
+  await page.setViewportSize({width:1440,height:900});
+  await page.goto(origin+'/account');
+  const desktopEmail=page.getByRole('button',{name:'Sign in with email'});
+  await desktopEmail.click();
+  await page.getByLabel('Email address',{exact:true}).filter({visible:true}).waitFor();
+  assert(await page.getByRole('button',{name:'Forgot password?'}).isVisible());
+  assert(await page.getByRole('button',{name:'Create account'}).isVisible());
+  await page.getByRole('button',{name:'Back to sign-in'}).click();
+  assert(await desktopEmail.isVisible());
+  assert(await page.getByRole('button',{name:'Continue with Google'}).isVisible());
+  assert(await page.getByRole('link',{name:'Continue as guest'}).isVisible());
   await page.setViewportSize({width:390,height:844});
   let passwordAttempts=0,emailChallenge='',updated=false;
   await page.route(provider+'/**',async route=>{

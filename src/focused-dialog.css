@@ -81,9 +81,9 @@ html:has(.og-focused-dialog[open]) { overflow:hidden; }
   .account-entry-dialog .search-button { border:1px solid ButtonText; }
 }
 
-/* Only the personal email entry is added to the phone sign-in choices. */
-.account-entry-dialog .phone-email, .password-entry[hidden] { display:none; }
-.account-entry-dialog[data-email-mode] :is(.entry-description,#dialogGoogle,.phone-email,[data-entry-retry]) { display:none; }
+.account-entry-dialog [data-email-entry] { border:1px solid var(--og-line); text-decoration:none; }
+.password-entry[hidden] { display:none; }
+.account-entry-dialog[data-email-mode] :is(.entry-description,#dialogGoogle,[data-email-entry],[data-entry-retry]) { display:none; }
 .password-entry { display:grid; gap:.875rem; text-align:left; }
 .password-entry label { display:grid; gap:.25rem; font-weight:600; }
 .password-entry input { min-width:0; width:100%; box-sizing:border-box; font:inherit; font-size:1rem; padding:.75rem; border:1px solid #939992; border-radius:.6rem; color:#252a28; background:white; }
@@ -121,7 +121,7 @@ html:has(.og-focused-dialog[open]) { overflow:hidden; }
   .account-entry-dialog:has(#dialogGoogle) > * { flex:none; }
   .account-entry-dialog:has(#dialogGoogle) .dialog-actions { width:100%; gap:8px; margin-block:24px 0; }
   .account-entry-dialog:has(#dialogGoogle) .dialog-actions > * { min-height:var(--phone-control); border-radius:var(--phone-radius); }
-  .account-entry-dialog:has(#dialogGoogle) .phone-email { display:block; background:var(--og-ink); color:white; text-decoration:none; }
+  .account-entry-dialog:has(#dialogGoogle) [data-email-entry] { display:block; border:0; background:var(--og-ink); color:white; text-decoration:none; }
   .account-entry-dialog:has(#dialogGoogle) [role=status] { min-height:1.5em; }
   .account-entry-dialog:has(#dialogGoogle) .entry-policies { margin-block:0 auto; padding-top:4px; }
   .account-entry-dialog[data-email-mode] { display:flex; flex-direction:column; }
@@ -129,7 +129,7 @@ html:has(.og-focused-dialog[open]) { overflow:hidden; }
   .account-entry-dialog[data-email-mode] .password-entry { width:100%; margin-top:12px; }
   .account-entry-dialog[data-email-mode] .dialog-actions { order:2; margin-block:0; }
   .account-entry-dialog[data-email-mode] .entry-policies { order:3; margin-top:0; }
-  .account-entry-dialog[data-email-mode]:has(#dialogGoogle) .phone-email { display:none; }
+  .account-entry-dialog[data-email-mode]:has(#dialogGoogle) [data-email-entry] { display:none; }
 }
 
 /* A short landscape phone has room beside the photograph for the entry choices. */

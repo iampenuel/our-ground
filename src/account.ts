@@ -162,7 +162,7 @@ function updateEntry(state:EntryState, message = '') {
     title.textContent = entryViewport.matches ? 'Welcome back' : 'Sign in';
     const pendingSave = queuedAccountIntent()?.save;
     description.dataset.phoneCopy = pendingSave ? 'Sign in to save this item to your account.' : phoneEntryExplanation;
-    description.dataset.wideCopy = pendingSave ? 'Continue with Google to save this item to your account.'
+    description.dataset.wideCopy = pendingSave ? 'Sign in to save this item to your account.'
       : requestAccess() && managementEnabled ? 'Continue with Google to request access for your organization.' : entryExplanation;
     description.textContent = entryViewport.matches ? description.dataset.phoneCopy : description.dataset.wideCopy;
   }
