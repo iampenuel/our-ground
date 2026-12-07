@@ -30,6 +30,17 @@ try {
   await page.addInitScript(v=>sessionStorage.setItem('og.eden.notice',v),EDEN_NOTICE_VERSION);
   await page.goto(origin);
   const launch=page.locator('.eden-launch'),panel=page.locator('#eden-panel'),input=page.locator('#eden-command');
+  const scroller=page.locator('#app[data-eden-scrollport]');
+  await scroller.waitFor();
+  await page.locator('.og-hero-photo img').evaluate(image=>image.decode());
+  await scroller.evaluate(app=>app.scrollTo({top:320,behavior:'instant'}));
+  await page.waitForFunction(()=>history.state?.ogPublicScrollTop===320);
+  await page.goto(origin+'/about');
+  await page.goBack();
+  await page.waitForFunction(()=>document.querySelector('#app[data-eden-scrollport]')?.scrollTop===320);
+  await page.reload();
+  await page.waitForFunction(()=>document.querySelector('#app[data-eden-scrollport]')?.scrollTop===320);
+  await scroller.evaluate(app=>app.scrollTo({top:0,behavior:'instant'}));
   await launch.click();await page.waitForFunction(()=>document.querySelector('[data-age-row]')?.hidden);
   await input.fill('Thank you');await input.press('Enter');await entered.promise;
   await page.locator('[data-pending]').waitFor();

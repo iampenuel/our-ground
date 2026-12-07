@@ -1,4 +1,25 @@
-# V2 qualification — December 4, 2026
+# Our Ground V2 release qualification
+
+## December 7 final acceptance
+
+The approved visual baseline is `6a71c9e0aa11e0a8a4b9cfd4621416de131ab4a6`. It passed four GitHub checks and 71 protected Chromium/WebKit launcher measurements. During final qualification, Back returned mobile Home to the top after leaving it at 430px. The correction saves a public page’s vertical scroll position with its browser history entry and restores it after content mounts. Desktop keeps its native document scroll. The final immutable production and staging IDs, matching source SHA, current CI and hosted checks belong to the [PR #14 qualification record](https://github.com/iampenuel/our-ground/pull/14) and the external `evidence/cutover-qualification/` folder. Earlier dated deployment IDs below identify historical runs.
+
+The owner completed the seven December 6 acceptance steps covering mobile visual entry, Safari, Home Screen, enlargement and VoiceOver, Google, save/reload/remove and sign-out, guest discovery and the voice consent boundary. The owner separately identified three outstanding checks on the approved design. Complete these together on protected staging:
+
+1. In Safari and from the Home Screen, scroll Home, rotate, and follow a link and Back. Check Eden’s safe-area corner and an unobstructed primary action. Dismiss the introduction, reopen chat and confirm it stays dismissed.
+2. With the native keyboard and dedicated staging identity, complete confirmation if needed, open a real recovery email in the browser that initiated the request, choose a password, sign out and sign in with it. Record the result and hostname only.
+3. In one consented call using the iPhone microphone and speaker, ask for healthcare in Harrisburg and open the first result. Hear the reply, check the result, minimize, mute and unmute, reopen and end. Confirm playback stops and the iOS microphone indicator clears.
+
+Record device, iOS version, browser mode and pass/fail/untested for each. Keep mailbox addresses, codes, passwords, callback links and recordings with personal speech private. Earlier genuine Google/save and Gemini text/Live receipts remain evidence for their actual environments. Automated SDK responses, input recordings and WebKit are independently labeled in the external report.
+
+Both Supabase projects showed custom SMTP disabled and no Auth hooks on December 7. The built-in sender serves project-team recipients and has a two-email-per-hour project cap. Public signup confirmation and password recovery require an approved zero-cost sender that can reach ordinary recipients, followed by genuine delivery and callback verification. The verified support group is the operations contact. Adding public users to the project team or disabling confirmation would change the security boundary. [Supabase email delivery](https://supabase.com/docs/guides/auth/auth-smtp)
+
+The encrypted post-migration production checkpoint restored 38 application tables and 17,518 public provenance rows in isolation. All application table fingerprints matched the snapshot. The 22 recorded migration hashes matched the repository, including 021–023. Restricted grants, the V1 session wrapper, and the prior encrypted archive were checked. Provider-managed identities remain outside this application checkpoint.
+
+Public release is on hold pending public email delivery and the three physical checks. Public V1 remains the rollback target. The ordered release and recovery procedure is in the [operator guide](v2-operator-guide.md).
+
+
+## Historical qualification, December 4
 
 The [December 6 personal-account update](#personal-account-phase-december-6) records the production database changes and the restricted Phase 1 scope.
 

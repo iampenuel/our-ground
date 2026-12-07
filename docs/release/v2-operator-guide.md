@@ -1,5 +1,18 @@
 # V2 controlled pilot and operator guide
 
+## Phase 1 cutover after explicit release approval
+
+Keep `V2_RELEASE_MODE=personal_only`, personal accounts enabled, and organization claims, management, opportunities and admin review disabled in both runtime and UI configuration. Production uses its own Supabase project and the exact account origin `https://ourground.vercel.app`. Staging uses its protected review alias and separate database. Google and Geoapify restrict origins, so canonical-domain checks are part of the cutover.
+
+1. Read the current PR, immutable artifact manifests and latest private recovery receipt. Verify the approved PR head, a clean source tree, all four passing checks, the real-mail and iPhone results, and canonical V1 deployment `dpl_2zvCzJnyvAV5wqs5LvQGXk2pG86y`. The main ruleset requires a PR. Check CI explicitly because it does not name required status contexts.
+2. Upon explicit owner release approval, merge PR #14 through GitHub using a merge commit pinned to the approved head. Automatic Git deployments are disabled in `vercel.json`. Confirm the canonical alias still resolves to the recorded V1. Compare the merge tree with the accepted tree. For the new commit, stage a production build with `--prod --skip-domain`, recheck its provenance, target, assets, policies, effective flags, public data and visual behavior, and compare with the qualified artifact. If the tree or runtime changed, qualify the differences before promotion. Resolve any failed check before assigning the domain.
+3. Promote the exact staged production deployment ID. Within the smoke window verify the canonical alias and manifest SHA, age prompt, both homepage actions, mobile and desktop, guest Harrisburg search, live map tiles and selected listing. Using an authorized test account, complete Google, save/reload/remove, sign out and verify private access is denied. Check Eden availability, consent and approved admission limits, the organization and publishing denials, and provider usage. Record IDs, timestamps and results without credentials.
+4. Roll back immediately on an artifact or binding mismatch, unexpected private access or enabled organization workflow, broken canonical authentication or saving, failed primary guest search/map, a material age/consent bypass, or unexpected billable configuration. Restore the recorded V1 deployment and its compatible runtime configuration. Verify its identity and public guest journey. Keep additive migrations, audit records and new account data. Any database restoration requires a separate reconciliation of subsequent writes.
+5. After canonical verification and the troubleshooting window, take and restore-test a fresh encrypted staging checkpoint. Confirm production `amcqkonluwavilekgjww`, staging `hrmocmvdmshoghclxyjs` and the pilot’s recorded project identity. Pause only staging, resume gaittracker-pilot within the two Free slots, and verify pilot health and a non-mutating data check against its checkpoint. Record receipts privately. Retain staging while release gates remain open.
+
+The public-mail prerequisite, single physical-device pass and current qualification receipts are in the [qualification record](v2-qualification.md).
+
+
 No organization was contacted, enrolled or represented during development. Begin with three to five organizations only after the owner names an independent reviewer, a backup reviewer and a contact method. Do not advertise broad participation before review capacity and provider eligibility are established.
 
 ## Phase 1 operator and support

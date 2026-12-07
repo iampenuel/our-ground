@@ -42,6 +42,24 @@ export function mountPhoneDock(host:HTMLElement,phone:MediaQueryList,open:()=>vo
   // the page gets a shorter scrollport; the fixed control itself never moves.
   const app = document.getElementById('app');
   let frame = 0, mobileScrollTop = 0;
+  // Both the phone scrollport and a late-mounted desktop page can miss native
+  // restoration. Keep a coordinate on the entry alongside existing route state.
+  const savedTop:unknown = history.state?.ogPublicScrollTop;
+  let pendingTop = typeof savedTop === 'number' && Number.isFinite(savedTop) && savedTop > 0 ? savedTop : 0;
+  let mountedPath = location.pathname;
+  function rememberScroll() {
+    if (!app || mountedPath !== location.pathname || pendingTop) return;
+    const top = app.hasAttribute('data-eden-scrollport') ? app.scrollTop : window.scrollY;
+    if (history.state?.ogPublicScrollTop !== top) {
+      history.replaceState({...history.state, ogPublicScrollTop:top}, '');
+    }
+  }
+  function cancelRestore(){ pendingTop = 0; }
+  function restoreScroll(scroller:Element|null){
+    if (!scroller || !pendingTop || scroller.scrollHeight <= scroller.clientHeight) return;
+    scroller.scrollTo({top:pendingTop,behavior:'instant'});
+    if (Math.abs(scroller.scrollTop - pendingTop) < 1) pendingTop = 0;
+  }
   function measure() {
     frame = 0;
     if (!app) return;
@@ -51,6 +69,7 @@ export function mountPhoneDock(host:HTMLElement,phone:MediaQueryList,open:()=>vo
         app.removeAttribute('data-eden-clearance');
         window.scrollTo({top:mobileScrollTop,behavior:'instant'});
       }
+      restoreScroll(document.scrollingElement);
       return;
     }
     if (!app.hasAttribute('data-eden-scrollport')) {
@@ -58,6 +77,7 @@ export function mountPhoneDock(host:HTMLElement,phone:MediaQueryList,open:()=>vo
       app.setAttribute('data-eden-scrollport', '');
       app.scrollTop = previous;
     }
+    restoreScroll(app);
     mobileScrollTop = app.scrollTop;
     const viewport = window.visualViewport;
     const bottomInset = viewport ? Math.max(0, innerHeight - viewport.offsetTop - viewport.height) : 0;
@@ -91,6 +111,8 @@ export function mountPhoneDock(host:HTMLElement,phone:MediaQueryList,open:()=>vo
   resize.observe(dock);
   let content:Element|null=null;
   function observeContent(){
+    if (mountedPath !== location.pathname) cancelRestore();
+    mountedPath = location.pathname;
     if(content) resize.unobserve(content);
     content=app?.firstElementChild??null;
     if(content) resize.observe(content);
@@ -98,6 +120,11 @@ export function mountPhoneDock(host:HTMLElement,phone:MediaQueryList,open:()=>vo
   }
   const mounts=new MutationObserver(observeContent);
   if(app){resize.observe(app);mounts.observe(app,{childList:true});app.addEventListener('load',schedule,true);observeContent();}
+  app?.addEventListener('scrollend',rememberScroll);
+  document.addEventListener('scrollend',rememberScroll);
+  for (const type of ['pointerdown','touchstart','wheel','keydown']) app?.addEventListener(type,cancelRestore,{passive:true,capture:true});
+  // WebKit can expose the incoming entry during the outgoing pagehide.
+  app?.addEventListener('click',rememberScroll,true);
   phone.addEventListener('change',changed);
   document.addEventListener('scroll',schedule,{passive:true,capture:true});
   window.addEventListener('resize',schedule);
@@ -110,6 +137,10 @@ export function mountPhoneDock(host:HTMLElement,phone:MediaQueryList,open:()=>vo
   changed();
   return {sync,dispose(){
     cancelAnimationFrame(frame);mounts.disconnect();resize.disconnect();app?.removeEventListener('load',schedule,true);
+    app?.removeEventListener('scrollend',rememberScroll);
+    document.removeEventListener('scrollend',rememberScroll);
+    for (const type of ['pointerdown','touchstart','wheel','keydown']) app?.removeEventListener(type,cancelRestore,true);
+    app?.removeEventListener('click',rememberScroll,true);
     phone.removeEventListener('change',changed);
     document.removeEventListener('scroll',schedule,true);
     window.removeEventListener('resize',schedule);
