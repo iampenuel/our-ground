@@ -261,6 +261,9 @@
   .eden-hosted .eden-message:not(.command) { margin-inline-start:0; margin-inline-end:auto; }
   .eden-hosted .eden-message p { line-height:1.5; }
   .eden-hosted .eden-feedback { font-weight:500; padding-inline:0; }
-  .eden-hosted[data-surface=call] [data-live-actions]:not([hidden]) { gap:8px; }
-  .eden-hosted[data-surface=call] [data-live-actions] > button { flex:1 1 0; min-height:48px; border-radius:12px; }
+  .eden-hosted[data-surface=call] [data-live-actions]:not([hidden]) {
+    display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); width:min(100%,24rem); gap:8px;
+  }
+  .eden-hosted[data-surface=call] [data-live-clock] { grid-column:1 / -1; margin:0; color:var(--og-muted); }
+  .eden-hosted[data-surface=call] [data-live-actions] > button { min-height:48px; padding:8px; border-radius:12px; justify-content:center; }
 }
