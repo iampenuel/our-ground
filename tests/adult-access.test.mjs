@@ -67,13 +67,13 @@ test('production sign-in preserves an OAuth deep link behind the age gate withou
 });
 
 test('the pre-entry photo exemption is exact, read-only, and never opens adjacent assets',async()=>{
- for(const name of ['desktop','800']){
-   const path='/images/our-ground/hero-courtyard-realistic-'+name+'.webp';
+ for(const name of ['desktop','mobile']){
+   const path='/images/our-ground/entry-courtyard-'+name+'-v1.webp';
    for(const method of ['GET','HEAD'])assert.equal(await adultGate(req(path,{method}),config),null);
    for(const extra of ['?path=eden','/suffix','.js'])assert.match(await (await adultGate(req(path+extra),config)).text(),/<h1>Age confirmation<\/h1>/);
    assert.equal((await adultGate(req(path,{method:'POST'}),config)).status,403);
  }
- for(const path of ['/assets/application.js','/images/our-ground/flowers-search.webp','/account','/ourground-build-evidence.json']){
+ for(const path of ['/assets/application.js','/images/our-ground/flowers-search.webp','/images/our-ground/hero-courtyard-realistic-desktop.webp','/images/our-ground/hero-courtyard-realistic-800.webp','/account','/ourground-build-evidence.json']){
    const denied=await adultGate(req(path),config);
    assert.match(denied.headers.get('Cache-Control'),/no-store/);
    assert.match(await denied.text(),/<h1>Age confirmation<\/h1>/);

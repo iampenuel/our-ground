@@ -19,7 +19,8 @@ export function accountEntryDocuments():Plugin {
   return {
     name:'our-ground-entry-documents', enforce:'post',
     configureServer(server) {
-      server.middlewares.use('/__entry-preview.css', (_req,res) => {
+      server.middlewares.use((req,res,next) => {
+        if (req.url !== '/__entry-preview.css') return next();
         res.setHeader('Content-Type','text/css');
         res.end(homepagePreviewStyle);
       });
