@@ -39,6 +39,9 @@ try {
   assert(await panel.isHidden());await launch.click();assert.equal(await input.inputValue(),'Keep this draft');
   assert(await page.locator('[data-pending]').isHidden());assert.equal(sessions,1);assert.equal(requests,1);
   const userRows=page.locator('.eden-message.command');
+  const outgoing = await userRows.first().boundingBox();
+  const incoming = await page.locator('.eden-message[aria-label="Eden"]').first().boundingBox();
+  assert(outgoing.x > incoming.x,'Outgoing and incoming bubbles align with opposite edges');
   const firstId=await userRows.first().getAttribute('id');
   assert(firstId && await userRows.first().getByRole('img',{name:'Eden reacted with a heart'}).isVisible());
   const feedback=page.getByRole('button',{name:'Mark this reply helpful'});await feedback.click();assert.equal(await feedback.getAttribute('aria-pressed'),'true');
@@ -52,6 +55,7 @@ try {
   await input.fill('Thank you');await input.press('Enter');
   await page.waitForFunction(()=>document.querySelectorAll('.eden-message[aria-label="Eden"]').length===2);
   late.resolve();await page.locator('[data-pending]').waitFor({state:'hidden'});
+  assert.equal(await feedback.count(),1,'Feedback stays on the latest reply');
   const ids=await userRows.evaluateAll(rows=>rows.map(row=>row.id));
   assert.equal(new Set(ids).size,3);assert.equal(await userRows.locator('.eden-reaction').count(),1);
   assert.equal(await userRows.last().locator('.eden-reaction').count(),0,'A words-only reply has no automatic reaction');

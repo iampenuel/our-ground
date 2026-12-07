@@ -1,6 +1,30 @@
 import './web-app.css';
+import { phoneLayout, phoneQuery } from './phone-layout';
 /** No service worker: network access and server-side age/session checks remain required. */
 export function initializeWebApp() {
+  const phone = phoneLayout();
+  const app = document.getElementById('app')!;
+  const updateChrome = () => {
+    const photo = Boolean(document.querySelector('.og-home,.account-entry:has(#dialogGoogle)')) ||
+      (!app.childElementCount && document.documentElement.hasAttribute('data-photo-page'));
+    document.documentElement.toggleAttribute('data-photo-page', photo);
+    let theme = document.querySelector<HTMLMetaElement>('meta[data-photo-theme]');
+    if (photo && !theme) {
+      theme = document.createElement('meta');
+      theme.name = 'theme-color'; theme.content = '#18211b'; theme.media = phoneQuery; theme.dataset.photoTheme = '';
+      document.head.prepend(theme);
+    } else if (!photo) theme?.remove();
+    const statusBar = document.querySelector<HTMLMetaElement>('meta[name="apple-mobile-web-app-status-bar-style"]');
+    if (photo && phone.matches && !statusBar) {
+      const meta = document.createElement('meta');
+      meta.name = 'apple-mobile-web-app-status-bar-style'; meta.content = 'black-translucent'; document.head.append(meta);
+    } else if (!photo || !phone.matches) statusBar?.remove();
+  };
+  updateChrome();
+  const routeObserver = new MutationObserver(updateChrome);
+  routeObserver.observe(app,{childList:true});
+  routeObserver.observe(document.body,{childList:true});
+  phone.addEventListener('change',updateChrome);
   const status = document.createElement('p');
   status.className = 'og-connection-state';
   status.setAttribute('role', 'status');

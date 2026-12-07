@@ -254,3 +254,13 @@
   .eden-hosted .eden-heading > span { display:block; font-size:.78rem; line-height:1.4; color:#58635b; }
   .eden-hosted.eden-keyboard-open .eden-heading > span,.eden-hosted.eden-short-viewport .eden-heading > span { display:none; }
 }
+
+@media (max-width: 767px), (orientation: landscape) and (max-height: 500px) and (max-width: 932px) and (pointer: coarse) {
+  #eden-assistant.eden-hosted .eden-introduction { display:none; }
+  .eden-hosted .eden-message.command { margin-inline-start:auto; margin-inline-end:0; }
+  .eden-hosted .eden-message:not(.command) { margin-inline-start:0; margin-inline-end:auto; }
+  .eden-hosted .eden-message p { line-height:1.5; }
+  .eden-hosted .eden-feedback { font-weight:500; padding-inline:0; }
+  .eden-hosted[data-surface=call] [data-live-actions]:not([hidden]) { gap:8px; }
+  .eden-hosted[data-surface=call] [data-live-actions] > button { flex:1 1 0; min-height:48px; border-radius:12px; }
+}

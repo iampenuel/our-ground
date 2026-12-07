@@ -20,6 +20,10 @@
       "destination": "/auth/entry.html"
     },
     {
+      "source": "/",
+      "destination": "/home/entry.html"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }

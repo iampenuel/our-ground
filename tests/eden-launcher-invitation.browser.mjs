@@ -29,7 +29,16 @@ try{
    const Audio=window.AudioContext;if(Audio)window.AudioContext=class extends Audio{constructor(...args){super(...args);window.qaAutoAudio++;}};
    sessionStorage.setItem('our-ground-eden-introduction-v3','dismissed-by-x');
   });
-  await page.goto(base,{waitUntil:'domcontentloaded'});const bubble=page.locator('.eden-introduction');await bubble.waitFor();
+  await page.goto(base,{waitUntil:'domcontentloaded'});const bubble=page.locator('.eden-introduction');
+  if(width<=767){
+    const launcher=page.getByRole('button',{name:'Chat with Eden',exact:true});await launcher.waitFor();
+    assert(await bubble.isHidden());await launcher.click();assert(await page.locator('#eden-panel').isVisible());
+    await page.locator('[data-minimize]').click();assert(await launcher.isVisible());assert(await bubble.isHidden());
+    assert.equal(await page.evaluate(()=>window.qaAutoAudio),0);
+    await page.screenshot({path:join(out,'invitation-'+name+'.jpg'),quality:82});
+    report.views.push({name,width,height,invitation:false,launcher:true});await context.close();continue;
+  }
+  await bubble.waitFor();
   let navigationModule='/src/eden/public-navigation.ts';
   if(hosted){
     const manifest=await page.evaluate(async()=>await(await fetch('/ourground-build-evidence.json',{cache:'no-store'})).json());

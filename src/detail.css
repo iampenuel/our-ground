@@ -68,3 +68,15 @@
  .detail-category-symbol-slot { width: 5rem; }
  .detail-category-symbol--healthcare { width: 11rem; }
 }
+
+@media (max-width: 767px), (orientation: landscape) and (max-height: 500px) and (max-width: 932px) and (pointer: coarse) {
+  .detail-breadcrumb { min-height:56px; }
+  .detail-main .detail-hero { display:block; padding:0 0 24px; border:0; border-bottom:1px solid var(--og-line); border-radius:0; background:transparent; }
+  .detail-hero h1 { font-size:clamp(2rem,9vw,2.375rem); line-height:1.12; }
+  .detail-main .detail-labels { gap:8px; margin:0 0 12px; }
+  .detail-description { font-size:1rem; line-height:1.5; }
+  .detail-main .detail-contact-actions { display:grid; grid-template-columns:1fr; gap:8px; }
+  .detail-main :is(.search-button,.secondary-button) { min-height:var(--phone-control); border-radius:var(--phone-radius); }
+  .detail-content .detail-section { padding-block:24px; }
+  .detail-main :is(.detail-provider,.detail-source-note,.detail-address) { overflow-wrap:anywhere; }
+}

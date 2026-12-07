@@ -32,7 +32,7 @@ function givePage() {
     <section class="og-entry-intro og-entry-intro--give" aria-labelledby="entry-title">
       <div><p class="og-eyebrow">Give support</p>
         <h1 class="og-display" id="entry-title">Put your generosity<br>to work.</h1>
-        <p class="og-entry-lead">Give time, food, or money to support people in your community. Start with a food bank and arrange your contribution directly with the organization.</p>
+        <p class="og-entry-lead"><span class="wide-copy">Give time, food, or money to support people in your community. Start with a food bank and arrange your contribution directly with the organization.</span><span class="phone-copy">Give time, food or money directly to a local food bank.</span></p>
         <div class="og-entry-actions"><a class="og-button og-button--dark" href="#ways-to-give">Explore ways to give ${arrow}</a></div>
       </div><figure class="og-editorial-photo">${photograph('community-health-outreach-editorial', '', true)}</figure>
     </section>

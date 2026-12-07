@@ -2,7 +2,7 @@ import { mountOpportunityWorkspace } from './opportunity-workspace';
 import { signInDialog, hideAccountPreview } from './focused-dialog';
 import { emailAccountPanel } from './email-account';
 import { phoneLayout } from './phone-layout';
-import { entryExplanation } from '../shared/account-entry.ts';
+import { phoneEntryExplanation, entryExplanation } from '../shared/account-entry.ts';
 import { renderPersonalAccount, clearPersonalAccount } from './personal-account';
 import { validateAccountIntent, type AccountIntent } from '../shared/account-intent.ts';
 import { queuedAccountIntent } from './personal-saves';
@@ -74,6 +74,10 @@ function resizeEntry(){
   if(viewport && entryViewport.matches){
     dialog.style.setProperty('--entry-visible-height',viewport.height+'px');
     dialog.style.setProperty('--entry-keyboard-inset',Math.max(0,innerHeight-viewport.offsetTop-viewport.height)+'px');
+  }
+  const description=dialog.querySelector<HTMLElement>('.entry-description');
+  if(description?.dataset.wideCopy && description.dataset.phoneCopy) {
+    description.textContent=entryViewport.matches?description.dataset.phoneCopy:description.dataset.wideCopy;
   }
   const title=dialog.querySelector('h2');
   if(title&&!dialog.dataset.emailMode&&['Sign in','Welcome back'].includes(title.textContent??''))title.textContent=entryViewport.matches?'Welcome back':'Sign in';
@@ -155,9 +159,12 @@ function updateEntry(state:EntryState, message = '') {
   const title = dialog.querySelector('h2')!;
   const description = dialog.querySelector<HTMLElement>('.entry-description')!;
   if (state !== 'checking' || title.textContent !== 'Returning to your account') {
-    title.textContent = phoneLayout().matches ? 'Welcome back' : 'Sign in';
-    description.textContent = entryViewport.matches ? (queuedAccountIntent()?.save ? 'Sign in to save this item to your account.' : 'Save resources and explore ways to give support.') : queuedAccountIntent()?.save ? 'Continue with Google to save this item to your account.'
+    title.textContent = entryViewport.matches ? 'Welcome back' : 'Sign in';
+    const pendingSave = queuedAccountIntent()?.save;
+    description.dataset.phoneCopy = pendingSave ? 'Sign in to save this item to your account.' : phoneEntryExplanation;
+    description.dataset.wideCopy = pendingSave ? 'Continue with Google to save this item to your account.'
       : requestAccess() && managementEnabled ? 'Continue with Google to request access for your organization.' : entryExplanation;
+    description.textContent = entryViewport.matches ? description.dataset.phoneCopy : description.dataset.wideCopy;
   }
   const button = dialog.querySelector<HTMLButtonElement>('#dialogGoogle')!;
   button.hidden = state === 'unavailable';

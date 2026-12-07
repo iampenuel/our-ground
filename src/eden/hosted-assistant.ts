@@ -81,6 +81,8 @@ export function mountHostedEden(host:HTMLElement) {
     if(user)row.id='eden-message-'+crypto.randomUUID();
     p.textContent=text;row.append(p);log.append(row);while(log.childElementCount>16)log.firstElementChild?.remove();
     if(!user&&mobile.matches){
+      // Keep the optional feedback action on the latest reply. Reactions stay on their originating message.
+      log.querySelector('.eden-feedback')?.remove();
       row.id='eden-reply-'+crypto.randomUUID();
       const feedback=document.createElement('button');feedback.type='button';feedback.className='phone-eden eden-feedback';
       feedback.textContent='Helpful';feedback.setAttribute('aria-label','Mark this reply helpful');feedback.setAttribute('aria-controls',row.id);feedback.setAttribute('aria-pressed','false');

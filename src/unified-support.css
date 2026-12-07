@@ -208,3 +208,24 @@
   .phone-place [data-place-close] { font-size:1.4rem; }
   .phone-place [data-place-expand],.phone-place [data-place-list] { padding-inline:0; text-decoration:underline; text-underline-offset:3px; }
 }
+
+@media (max-width: 767px), (orientation: landscape) and (max-height: 500px) and (max-width: 932px) and (pointer: coarse) {
+  .support-hero .page-intro .page-eyebrow { display:none; }
+  .support-hero .support-hero-inner { padding-block:24px; }
+  .support-hero .page-intro h1 { margin:0 0 8px; font-size:clamp(2rem,9vw,2.375rem); }
+  .support-hero .page-intro p { font-size:1rem; line-height:1.5; }
+  .support-main.unified-support { padding-top:20px; }
+  .unified-support .search-panel { padding:16px; gap:12px; border-radius:var(--phone-radius); }
+  .unified-support :is(.search-button,.secondary-button,.category-filters button,.distance-field select) { min-height:var(--phone-control); border-radius:var(--phone-radius); }
+  .unified-support .category-filters { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); width:100%; gap:4px; }
+  .unified-support .category-filters button { padding:6px 4px; min-width:0; font-size:.875rem; line-height:1.25; }
+  .unified-support .results-toolbar { gap:8px; }
+  .unified-support .discovery-card { border-radius:var(--phone-radius); padding:16px; }
+  .unified-support .support-card-summary { font-size:1rem; line-height:1.5; }
+  .unified-support .unified-map { border-radius:var(--phone-radius); }
+  .unified-map .phone-place:not([hidden]) {
+    margin-inline:8px; padding:12px 16px 4px; border-radius:16px; background:var(--phone-paper);
+  }
+  .phone-place .place-heading h3 { font-size:1.375rem; line-height:1.15; }
+  .phone-place [data-place-extra] { border-top:1px solid var(--og-line); margin-top:8px; padding-top:8px; }
+}

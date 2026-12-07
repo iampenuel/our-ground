@@ -15,12 +15,13 @@ root.innerHTML = `
         ${photograph('hero-courtyard-realistic-desktop', 'og-hero-photo', true)}
         <div class="og-container og-hero-body">
           <h1 class="og-display" id="home-title">Stronger<br> communities<br> grow here.</h1>
-          <p class="og-hero-description">Connecting people with local food, healthcare, and essential support — and the people and organizations who make it possible.</p>
+          <p class="og-hero-description"><span class="wide-copy">Connecting people with local food, healthcare, and essential support — and the people and organizations who make it possible.</span><span class="phone-copy">Find food, healthcare and ways to give.</span></p>
           <div class="og-hero-actions"><a class="og-button og-button--light" href="/support">Find support near you ${arrow}</a><a class="og-button og-button--outline" href="/give">Give support ${arrow}</a></div>
         </div>
         <div class="og-container og-hero-values" role="group" aria-label="Our purpose">
-          <div><span>People</span><p>Real help.<br>Real neighbors.</p></div>
-          <div><span>Places</span><p>Stronger<br>communities.</p></div>
+          <p class="phone-copy og-mission">Connecting people with local food, healthcare, and essential support — and the people and organizations who make it possible.</p>
+          <div><span>People</span><p>Real help.<br> Real neighbors.</p></div>
+          <div><span>Places</span><p>Stronger<br> communities.</p></div>
           <div><span>Possibilities</span><p>A healthier,<br> more connected tomorrow.</p></div>
         </div>
       </section>
@@ -36,7 +37,15 @@ const syncHeaderHeight = () => {
   home.style.setProperty('--og-home-header-height', `${siteHeader.getBoundingClientRect().height}px`);
 };
 syncHeaderHeight();
-const observer=new ResizeObserver(syncHeaderHeight);observer.observe(siteHeader);setPublicPageDisposer(()=>observer.disconnect());
+const observer = new ResizeObserver(syncHeaderHeight);
+observer.observe(siteHeader);
+const syncScrolledHeader = () => home.toggleAttribute('data-scrolled', window.scrollY > 32);
+syncScrolledHeader();
+window.addEventListener('scroll',syncScrolledHeader,{passive:true});
+setPublicPageDisposer(() => {
+  observer.disconnect();
+  window.removeEventListener('scroll',syncScrolledHeader);
+});
 
 initializePhotographs();
 }
