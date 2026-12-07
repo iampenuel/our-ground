@@ -39,12 +39,14 @@ const syncHeaderHeight = () => {
 syncHeaderHeight();
 const observer = new ResizeObserver(syncHeaderHeight);
 observer.observe(siteHeader);
-const syncScrolledHeader = () => home.toggleAttribute('data-scrolled', window.scrollY > 32);
+const syncScrolledHeader = () => home.toggleAttribute('data-scrolled', (root.hasAttribute('data-eden-scrollport') ? root.scrollTop : window.scrollY) > 32);
 syncScrolledHeader();
 window.addEventListener('scroll',syncScrolledHeader,{passive:true});
+root.addEventListener('scroll',syncScrolledHeader,{passive:true});
 setPublicPageDisposer(() => {
   observer.disconnect();
   window.removeEventListener('scroll',syncScrolledHeader);
+  root.removeEventListener('scroll',syncScrolledHeader);
 });
 
 initializePhotographs();

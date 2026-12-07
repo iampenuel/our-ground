@@ -48,7 +48,7 @@ export function mountEdenIntroduction(card: HTMLElement, dismissButton: HTMLButt
   phone?.addEventListener('change', render);
   render();
   const animations: Animation[] = [];
-  if (allowed && !options.reducedMotion && options.launcher && typeof options.launcher.animate === 'function') {
+  if (allowed && !phone?.matches && !options.reducedMotion && options.launcher && typeof options.launcher.animate === 'function') {
     const frames = [{transform:'translateX(14px)',opacity:0},{transform:'translateX(0)',opacity:1}];
     animations.push(options.launcher.animate(frames,{duration:300,easing:'cubic-bezier(.2,.7,.3,1)'}));
     if (!card.hidden) animations.push(card.animate(frames,{duration:180,delay:160,easing:'cubic-bezier(.2,.7,.3,1)',fill:'backwards'}));

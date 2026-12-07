@@ -52,7 +52,7 @@ try{
       assert(box && box.width>=44 && box.height>=44 && box.x>=0 && box.y>=0 && box.x+box.width<=width && box.y+box.height<=height);
     }
     await page.screenshot({path:join(out,'invitation-'+name+'.jpg'),quality:82});
-    const menu=page.locator('.og-mobile-menu summary');await menu.click();assert(await launcher.isHidden());assert(await bubble.isHidden());
+    const menu=page.locator('.og-mobile-menu summary');await menu.click();assert(await launcher.isVisible());assert(await bubble.isHidden());
     await menu.click();await launcher.waitFor();await bubble.waitFor();
     if(name==='mobile'){
       await dismiss.click();assert(await launcher.evaluate(el=>el===document.activeElement));
@@ -70,8 +70,19 @@ try{
     await page.waitForFunction(()=>{
       const avatar=document.querySelector('.eden-launch').getBoundingClientRect();
       const menu=document.querySelector('.og-mobile-menu summary').getBoundingClientRect();
-      return avatar.top>=menu.bottom && avatar.bottom<=innerHeight;
+      return avatar.top>=menu.bottom && Math.abs(innerHeight-avatar.bottom-16)<1 && Math.abs(innerWidth-avatar.right-16)<1;
     });
+    for(const [w,h] of [[360,780],[390,844],[430,932],[740,360]]) {
+      await page.setViewportSize({width:w,height:h});
+      const app=page.locator('#app[data-eden-scrollport]');
+      for(const fraction of [0,.5,1]) {
+        await app.evaluate((e,f)=>e.scrollTo({top:(e.scrollHeight-e.clientHeight)*f,behavior:'instant'}),fraction);
+        await page.waitForFunction(()=>{
+          const a=document.querySelector('.eden-launch').getBoundingClientRect(),v=visualViewport;
+          return Math.abs(v.width+v.offsetLeft-a.right-16)<1 && Math.abs(v.height+v.offsetTop-a.bottom-16)<1;
+        });
+      }
+    }
     assert.equal(await page.evaluate(()=>window.qaAutoAudio),0);assert.deepEqual(calls,[]);assert.deepEqual(errors,[]);
     report.views.push({name,width,height,invitation:true,opened:true,remembered:true});await context.close();continue;
   }
