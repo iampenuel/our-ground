@@ -135,3 +135,7 @@
   .og-entry .og-entry-sections,.og-entry .og-giving { margin-top:32px; }
   .og-entry-sections section,.og-giving-paths article { overflow-wrap:anywhere; }
 }
+
+@media (min-width:600px) and (max-width:932px) and (orientation:landscape) and (max-height:500px) and (pointer:coarse) {
+  .og-home-hero .og-hero-photo { height:82svh; }
+}

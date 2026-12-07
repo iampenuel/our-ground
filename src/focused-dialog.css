@@ -130,3 +130,16 @@ html:has(.og-focused-dialog[open]) { overflow:hidden; }
   .account-entry-dialog[data-email-mode] .entry-policies { order:3; margin-top:0; }
   .account-entry-dialog[data-email-mode]:has(#dialogGoogle) .phone-email { display:none; }
 }
+
+/* A short landscape phone has room beside the photograph for the entry choices. */
+@media (min-width:600px) and (max-width:932px) and (orientation:landscape) and (max-height:500px) and (pointer:coarse) {
+  .account-entry:has(#dialogGoogle) .preview-hero { width:48%; height:100%; }
+  .account-entry-dialog:has(#dialogGoogle) {
+    inset:0 0 var(--entry-keyboard-inset,0px) auto; width:55%; height:var(--visible); min-height:0; max-height:var(--visible);
+    padding:12px var(--phone-edge) max(8px,env(safe-area-inset-bottom)); border-radius:24px 0 0 24px;
+  }
+  .account-entry-dialog:has(#dialogGoogle) h2 { margin:4px 0; font-size:2rem; }
+  .account-entry-dialog:has(#dialogGoogle) .dialog-actions { margin-top:12px; }
+  .account-entry-dialog:has(#dialogGoogle) .entry-policies { padding-top:0; }
+  .account-entry-dialog[data-email-mode]:has(#dialogGoogle) { width:100%; border-radius:0; }
+}
