@@ -49,7 +49,7 @@ function givePage() {
 function organizationPage(enrollment = false) {
   if (!enrollment) return `
     <section class="og-entry-intro og-entry-intro--organizations" aria-labelledby="entry-title">
-      <div><p class="og-eyebrow">For organizations</p><h1 class="og-display" id="entry-title">Check your<br>public listing.</h1>
+      <div><p class="og-eyebrow">For organizations</p><h1 class="og-display" id="entry-title">Care for your<br>public listing.</h1>
         <p class="og-entry-lead">Find your listing in the public directory and report a correction. Organization enrollment and community-need submissions are currently closed.</p>
         <div class="og-entry-actions"><a class="og-button og-button--dark" href="/support">Find your public listing ${arrow}</a></div>
       </div><figure class="og-editorial-photo">${photograph('community-resource-exterior-editorial', '', true)}</figure>
