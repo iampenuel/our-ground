@@ -36,8 +36,18 @@ export async function verifyEmailCode(email: string, code: string): Promise<void
   const { data, error } = await authClient().auth.verifyOtp({ email: email.trim(), token: code.trim(), type: 'email' });
   if (error || !data.session || !data.user?.email_confirmed_at) throw new Error('That code could not be verified or has expired. Request a new code and try again.');
 }
-export async function signInWithGoogle(requestAccess: boolean | AccountIntent = false):Promise<void> {
+export async function signInWithGoogle(requestAccess: boolean | AccountIntent = false, signal?:AbortSignal):Promise<void> {
   if(!isGoogleSignInConfigured())throw new Error('Google sign-in is not configured for this address.');
+  // OAuth initiation builds a URL locally even when the provider is paused. Check its
+  // public configuration on user action before sending the browser away from its guest exit.
+  try {
+    const timeout = AbortSignal.timeout(8000);
+    const response = await fetch(new URL('/auth/v1/settings',import.meta.env.VITE_SUPABASE_URL), {
+      headers:{apikey:import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}, credentials:'omit',
+      redirect:'error', cache:'no-store', referrerPolicy:'no-referrer', signal:signal ? AbortSignal.any([signal,timeout]) : timeout,
+    });
+    if (!response.ok || (await response.json()).external?.google !== true) throw Error();
+  } catch { throw new Error('Sign-in is temporarily unavailable. You can try again or continue as a guest.'); }
   try {
     const {data,error}=await authClient().auth.signInWithOAuth(googleOAuthOptions(window.location.origin,exactAuthOrigins(import.meta.env.VITE_ACCOUNT_ALLOWED_ORIGINS),isGoogleSignInConfigured()));
     if(error||!data.url||!validGoogleFlowId(data.flowId))throw new Error('Could not begin Google sign-in.');
@@ -50,6 +60,7 @@ export async function signInWithGoogle(requestAccess: boolean | AccountIntent = 
       flowId: data.flowId, requestAccess: requestAccess === true,
       intent: typeof requestAccess === 'object' ? validateAccountIntent(requestAccess) ?? undefined : undefined,
     };
+    signal?.throwIfAborted();
     window.sessionStorage.setItem(pendingGoogleKey, JSON.stringify(pending));
     window.location.assign(target.href);
   } catch { window.sessionStorage.removeItem(pendingGoogleKey);throw new Error('Google sign-in could not be started. Please try again.'); }

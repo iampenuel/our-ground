@@ -1,14 +1,14 @@
 // The first-visit screen runs before the application. Its preview contains
 // no links, scripts, fonts, account state, or assistant components.
 export const previewPhotos = {
-  desktop: '/images/our-ground/hero-courtyard-realistic-desktop.webp',
-  mobile: '/images/our-ground/hero-courtyard-realistic-800.webp',
+  desktop: '/images/our-ground/entry-courtyard-desktop-v1.webp',
+  mobile: '/images/our-ground/entry-courtyard-mobile-v1.webp',
 } as const;
 
 export const homepagePreview = `<div class="preview" inert aria-hidden="true">
   <div class="preview-header"><span>Our Ground</span><div>Find Support　　 Give Support　　 For Organizations　　 About　　 Sign in</div></div>
   <div class="preview-hero">
-    <picture><source media="(max-width: 800px)" srcset="${previewPhotos.mobile}"><img src="${previewPhotos.desktop}" alt="" width="1672" height="941" referrerpolicy="no-referrer"></picture>
+    <picture><source media="(max-width: 800px)" srcset="${previewPhotos.mobile}"><img src="${previewPhotos.desktop}" alt="" width="1672" height="941" fetchpriority="high" referrerpolicy="no-referrer"></picture>
     <div class="preview-copy"><div class="preview-headline">Stronger<br>communities<br>grow here.</div>
       <p>Connecting people with local food, healthcare, and essential support — and the people and organizations who make it possible.</p>
       <div class="preview-actions"><span>Find support near you</span><span>Give support</span></div>
@@ -43,6 +43,6 @@ export const homepagePreviewStyle = `
   .preview-header::after { content:"Menu"; }
 }
 @media(max-width:480px) { .preview-actions { flex-wrap:wrap; } }
-@media(forced-colors:active) { .preview { display:none; } }
+@media(prefers-reduced-transparency:reduce), (forced-colors:active) { .preview { display:none; } }
 .preview-headline, .preview-header > span { font-family:Georgia,"Times New Roman",serif; font-weight:400; }
 `;

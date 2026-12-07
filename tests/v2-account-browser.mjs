@@ -22,6 +22,18 @@ try {
   await server.listen();
   browser = await chromium.launch({channel:'chrome',headless:true});
   const context = await browser.newContext();
+  await context.addInitScript(() => {
+    const seen = new Set();
+    const observer = new MutationObserver(records => {
+      for (const record of records) for (const node of record.addedNodes) {
+        if (node.nodeType !== 1) continue;
+        if (node.matches('.account-entry')) seen.add(node);
+        for (const shell of node.querySelectorAll('.account-entry')) seen.add(shell);
+      }
+    });
+    observer.observe(document,{childList:true,subtree:true});
+    window.entryShells = seen;
+  });
   const page = await context.newPage();
   const evidence = process.env.V2_BROWSER_EVIDENCE;
   async function screenshot(name) {
@@ -65,9 +77,11 @@ try {
   const empty = () => ({preferences:null,saved:[],notifications:[]});
   const personalFor = principal => {if(!personal.has(principal.id))personal.set(principal.id,empty());return personal.get(principal.id);};
   let administrator = false, cancelGoogle = false, failPreferences = false, assigned = false;
+  let providerUnavailable = false;
   let challenge, exchanges = 0, refreshes = 0, loads = 0, appLogout = 0, providerLogout = 0;
   await context.route(provider+'/**',async route => {
     const url = new URL(route.request().url());
+    if (url.pathname === '/auth/v1/settings') return route.fulfill(providerUnavailable ? {status:503,json:{}} : {json:{external:{google:true}}});
     if (url.pathname === '/auth/v1/authorize') {
       assert.equal(url.searchParams.get('provider'),'google');
       assert.equal(url.searchParams.get('code_challenge_method'),'s256');
@@ -156,12 +170,35 @@ try {
     }
     return route.fulfill({json:{}});
   });
+  // A slow or failed status response cannot displace the parser-created foreground.
+  let deliverStatus;
+  const pendingStatus = new Promise(resolve => { deliverStatus = resolve; });
+  const statusPath = origin+'/api/v1/org/status';
+  await page.route(statusPath,async route => { await pendingStatus; await route.fulfill({status:503,json:{}}); });
+  await page.route('**/entry-courtyard-*.webp',route=>route.abort('failed'));
+  const documentResponse = await page.goto(origin+'/account',{waitUntil:'domcontentloaded'});
+  const initialHtml = await documentResponse.text();
+  assert(initialHtml.includes('class="account-entry"') && initialHtml.includes('id="app" hidden'));
+  await page.locator('dialog:modal').waitFor();
+  assert(await page.locator('#dialogGoogle').isDisabled());
+  assert(await page.locator('dialog [data-guest]').isVisible());
+  assert(await page.locator('#app').isHidden());
+  await page.locator('.preview').evaluate(el=>window.firstEntryBackground=el);
+  deliverStatus();
+  const tryAgain=page.getByRole('button',{name:'Try again',exact:true});
+  await tryAgain.waitFor();
+  await page.unroute(statusPath);
+  await tryAgain.click();
+  await page.locator('#dialogGoogle:enabled').waitFor();
+  assert(await page.locator('.preview').evaluate(el=>el===window.firstEntryBackground));
+  assert.equal(await page.evaluate(()=>window.entryShells.size),1);
+  await page.unroute('**/entry-courtyard-*.webp');
   await page.goto(origin+'/give');
   await page.goto(origin+'/account',{referer:origin+'/give'});
-  await page.getByRole('button',{name:'Continue as guest'}).click();
+  await page.locator('dialog:modal [data-guest]').click();
   await page.waitForURL(origin+'/give');
   await page.goto(origin+'/account?intent=request');
-  await page.getByRole('button',{name:'Continue as guest'}).waitFor();
+  await page.locator('dialog:modal [data-guest]').waitFor();
   await page.keyboard.press('Escape');
   await page.waitForURL(origin+'/organizations');
   await page.goto(origin+'/account?intent=request');
@@ -190,6 +227,13 @@ try {
   await accessibility(page,'.og-focused-dialog');
   await media.send('Emulation.setEmulatedMedia',{features:[]});
   await media.detach();
+  await preview.evaluate(node=>window.originalPreview=node);
+  providerUnavailable=true;
+  await page.getByRole('button',{name:'Continue with Google'}).click();
+  await page.getByRole('status').filter({hasText:'Sign-in is temporarily unavailable'}).waitFor();
+  assert(await preview.evaluate(node=>window.originalPreview===node));
+  assert(await page.getByRole('link',{name:'Continue as guest'}).isVisible());
+  providerUnavailable=false;
   // Simulate session storage becoming unavailable during OAuth initiation.
   await page.evaluate(()=>{
     const original=Storage.prototype.setItem;
@@ -305,6 +349,7 @@ try {
   await page.getByRole('button',{name:'Continue with Google'}).click();
   await page.getByRole('dialog',{name:'Make Our Ground yours.'}).waitFor();
   await accessibility(page,'.og-focused-dialog');
+  assert.equal(await page.evaluate(()=>window.entryShells.size),1,'Callback and optional onboarding share one background');
   await captureViewports('preferences');
   assert.equal(await page.getByRole('dialog').locator('input:checked').count(),0,'No onboarding interest is preselected');
   await page.keyboard.press('Tab');

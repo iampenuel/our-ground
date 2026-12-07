@@ -51,6 +51,7 @@ try {
   let challenge, exchanges = 0, refreshes = 0, loads = 0, appLogout = 0, providerLogout = 0;
   await context.route(provider+'/**',async route => {
     const url = new URL(route.request().url());
+    if (url.pathname === '/auth/v1/settings') return route.fulfill({json:{external:{google:true}}});
     if (url.pathname === '/auth/v1/authorize') {
       assert.equal(url.searchParams.get('provider'),'google');
       assert.equal(url.searchParams.get('code_challenge_method'),'s256');

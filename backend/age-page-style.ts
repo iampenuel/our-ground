@@ -1,7 +1,7 @@
 import { homepagePreviewStyle } from '../shared/homepage-preview.ts';
 // Served through the existing same-origin /eligibility.css endpoint under production CSP.
 export const agePageStyle = `
-:root { color-scheme:light; font:100%/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; color:#252a28; background:#fcfcfa; }
+:root { color-scheme:light; font:100%/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; color:#252a28; background:#fff; }
 *, *::before, *::after { box-sizing:border-box; }
 body { margin:0; }
 h1, .brand { font-family:Georgia,"Times New Roman",serif; font-weight:400; }
@@ -11,14 +11,14 @@ ${homepagePreviewStyle}
 .entrance { position:relative; display:grid; place-items:center; min-height:100vh; min-height:100svh; background:rgba(23,29,25,.24);
   padding:max(1.25rem,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(1.25rem,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left)); }
 .panel {
-  width:min(100%,26.25rem);
+  width:min(100%,27.5rem);
   min-width:0;
-  padding:clamp(1.25rem,5.5vw,1.875rem);
+  padding:clamp(1.25rem,5.5vw,2.125rem);
   overflow-wrap:anywhere;
   border:1px solid #d6d8d1;
-  border-radius:10px;
-  background:#fcfcfa;
-  box-shadow:0 8px 28px #171d192e;
+  border-radius:12px;
+  background:#fff;
+  box-shadow:0 6px 24px #171d191a;
   font-size:.9375rem;
 }
 .panel--policy { width:min(100%,35rem); }
@@ -29,7 +29,7 @@ ${homepagePreviewStyle}
   align-items:center;
   min-height:44px;
   margin-top:.5rem;
-  color:#1c332c;
+  color:#252a28;
   font-weight:600;
   text-underline-offset:.18em;
 }
@@ -40,7 +40,7 @@ ${homepagePreviewStyle}
   border:1px solid #b3c3b4;
   border-radius:6px;
   background:#edf2e9;
-  color:#1c332c;
+  color:#252a28;
   font-weight:600;
 }
 .panel--demo .demo-note { font-weight:600; }
@@ -58,15 +58,15 @@ ${homepagePreviewStyle}
   justify-content:center;
   min-height:44px;
   padding:.625em .75em;
-  border:1px solid #1c332c;
+  border:1px solid #252a28;
   border-radius:6px;
-  background:#1c332c;
+  background:#252a28;
   color:white;
   text-align:center;
   font:600 .875rem/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
   text-decoration:none;
 }
-.demo-actions a:hover { background:#29483d; text-decoration:underline; }
+.demo-actions a:hover { background:#363b39; text-decoration:underline; }
 .panel--demo .demo-card {
   margin:.75rem 0;
   padding:.875rem;
@@ -77,7 +77,7 @@ ${homepagePreviewStyle}
 .panel--demo .demo-card .demo-actions { margin-bottom:0; }
 .demo-actions a[href="/"], .demo-actions a[href$="/success"]:only-child {
   border-color:#757e78;
-  background:#fcfcfa;
+  background:#fff;
   color:#252a28;
 }
 .demo-actions a[href="/"]:hover, .demo-actions a[href$="/success"]:only-child:hover { background:#edeeea; }
@@ -99,15 +99,15 @@ ${homepagePreviewStyle}
   min-width:0;
   min-height:44px;
   padding:.625em .75em;
-  border:1px solid #1c332c;
+  border:1px solid #252a28;
   border-radius:6px;
-  background:#1c332c;
+  background:#252a28;
   color:white;
   font:600 .875rem/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
   cursor:pointer;
 }
-.panel button[value=under19] { border-color:#757e78; color:#252a28; background:#fcfcfa; }
-.panel button:hover { background:#29483d; }
+.panel button[value=under19] { border-color:#757e78; color:#252a28; background:#fff; }
+.panel button:hover { background:#363b39; }
 .panel button[value=under19]:hover { background:#edeeea; }
 .note, nav { font-size:.8125rem; color:#515b54; }
 nav { display:flex; flex-wrap:wrap; align-items:center; gap:.25rem; margin-top:.25rem; }
@@ -116,6 +116,6 @@ nav a { display:inline-flex; align-items:center; min-width:44px; min-height:44px
 @media(max-width:480px) {
   .panel button { flex-basis:100%; }
 }
-@media(prefers-reduced-transparency:reduce), (prefers-contrast:more) { .panel { background:#fcfcfa; border-color:#626965; box-shadow:none; } }
+@media(prefers-reduced-transparency:reduce), (prefers-contrast:more) { .panel { background:#fff; border-color:#626965; box-shadow:none; } }
 @media(forced-colors:active) { .panel { border:1px solid CanvasText; } }
 `;

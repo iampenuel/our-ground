@@ -3,6 +3,7 @@ import { browserSecurityHeaders, privateDocumentHeaders, isPrivateDocumentPath }
 import { publicEnvironmentProblems } from './backend/env-boundary.mjs';
 import {exactBuildAuthOrigin} from './backend/staging-csp.ts';
 import {edenPublicPagePolicy} from './src/eden/public-page-policy.ts';
+import { accountEntryDocuments } from './backend/account-entry-build.ts';
 import { homepagePreviewStyle } from './shared/homepage-preview.ts';
 import {writeBuildEvidence} from './backend/build-provenance.mjs';
 
@@ -59,7 +60,7 @@ export function applicationConfig({mode,command,isPreview}:ConfigEnv, hostedVoic
       configureServer:protectPrivateDocuments,
       configurePreviewServer:protectPrivateDocuments,
       transformIndexHtml: fixtureBuild ? {order:'pre' as const,handler:(html:string)=>html.replace('</head>','<link rel="stylesheet" href="/tests/organization-fixture-banner.css"></head>').replace('<body>','<body><aside role="note" class="local-fixture-banner">Local verification · synthetic authentication and fictional organization listings · no real email is sent</aside>')} : undefined
-    }, homepagePreviewCss]
+    }, homepagePreviewCss, accountEntryDocuments()]
   };
 }
 export default defineConfig(context=>applicationConfig(context));
