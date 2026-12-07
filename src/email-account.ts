@@ -32,7 +32,7 @@ export function emailAccountPanel(dialog:HTMLDialogElement, ready:boolean, signe
   reveal.onclick=()=>{const show=password.type==='password';password.type=show?'text':'password';reveal.textContent=show?'Hide':'Show';reveal.setAttribute('aria-pressed',String(show));};
   form.onsubmit=async event=>{
     event.preventDefault();if(busy||!isGoogleSignInConfigured()||!form.reportValidity())return;
-    busy=true;const mode=form.dataset.mode as Mode, address=mail.value.trim();
+    busy=true;form.setAttribute('aria-busy','true');const mode=form.dataset.mode as Mode, address=mail.value.trim();
     form.querySelectorAll<HTMLButtonElement>('button').forEach(b=>b.disabled=true);notice.textContent='Please wait…';
     try {
       if(mode==='signin'||mode==='update'){
@@ -47,7 +47,7 @@ export function emailAccountPanel(dialog:HTMLDialogElement, ready:boolean, signe
     }catch(error){
       const status=(error as {status?:number}).status;
       notice.textContent=status===429?'Too many attempts. Please wait before trying again.':mode==='signin'?'Sign-in failed. Check your email and password, or reset your password.':mode==='update'?'Your password could not be updated. Try a different password or request a new link.':'The email request could not be completed. Please try again.';
-    }finally{busy=false;form.querySelectorAll<HTMLButtonElement>('button').forEach(b=>b.disabled=false);}
+    }finally{busy=false;form.removeAttribute('aria-busy');form.querySelectorAll<HTMLButtonElement>('button').forEach(b=>b.disabled=false);}
   };
   if(recovery)change('update');
 }

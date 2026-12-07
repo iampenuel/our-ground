@@ -4,7 +4,7 @@ import { emailAccountPanel } from './email-account';
 import { phoneLayout } from './phone-layout';
 import { entryExplanation } from '../shared/account-entry.ts';
 import { renderPersonalAccount, clearPersonalAccount } from './personal-account';
-import { validateAccountIntent } from '../shared/account-intent.ts';
+import { validateAccountIntent, type AccountIntent } from '../shared/account-intent.ts';
 import { queuedAccountIntent } from './personal-saves';
 import type { PersonalAccount } from '../shared/personal-account.ts';
 import type { V2Features } from '../shared/v2-release.ts';
@@ -115,10 +115,38 @@ function continueAsGuest() {
 }
 
 async function afterPasswordSignIn(){
-  const intent=queuedAccountIntent();
-  if(intent?.save){await apiRequest('org/personal/save',{method:'POST',body:JSON.stringify(intent.save)},true);queuedAccountIntent(true);location.replace(intent.destination);return;}
-  if(intent&&intent.destination!=='/account'){queuedAccountIntent(true);location.replace(intent.destination);return;}
-  await refresh();
+  await completeAccountIntent(queuedAccountIntent() ?? {destination:'/account'});
+}
+async function completeAccountIntent(intent:AccountIntent|void){
+  if (intent?.save) {
+    const current = generation;
+    const save = async () => {
+      if (disposed || current !== generation) return;
+      retry.disabled = true;
+      try {
+        await apiRequest('org/personal/save',{method:'POST',body:JSON.stringify(intent.save)},true);
+        if (disposed || current !== generation) return;
+        queuedAccountIntent(true);
+        location.replace(intent.destination);
+      } catch (error) {
+        if (!disposed && current === generation) {
+          if (document.querySelector('.account-entry')) {
+            const dialog=signInDialog(continueAsGuest);
+            const form=dialog.querySelector<HTMLFormElement>('[data-password-form]');
+            if(form){form.reset();form.hidden=true;delete dialog.dataset.emailMode;}
+            updateEntry('unavailable','You are signed in. Your item could not be saved. Retry to save it or return to browsing.');
+          }
+          else showError(error);
+          retrySave = save;
+        }
+      } finally { retry.disabled = false; }
+    };
+    await save();
+    return;
+  }
+  if (intent) queuedAccountIntent(true);
+  if(intent&& !['/account','/account?intent=request'].includes(intent.destination)){location.replace(intent.destination);return;}
+  onboardingAfterSignIn=intent?.destination==='/account';await refresh();
 }
 type EntryState = 'checking' | 'ready' | 'unavailable';
 function updateEntry(state:EntryState, message = '') {
@@ -297,7 +325,7 @@ const unsubscribe = isSignInConfigured() ? onSessionChange((event, session) => {
     if (!accountReady) { void refresh(message); return; }
     invalidate(); clearPrivate(); showSignedOut(message, 'warning');
   }
-  else if (event === 'SIGNED_IN' && !initializing && !signingIn && session?.user.id !== currentUser) void refresh();
+  else if (event === 'SIGNED_IN' && !initializing && !signingIn && !document.querySelector('[data-password-form][aria-busy="true"]') && session?.user.id !== currentUser) void refresh();
 }) : () => {};
 window.addEventListener('pagehide', () => { disposed = true;entryViewport.removeEventListener('change',resizeEntry);window.visualViewport?.removeEventListener('resize',resizeEntry);window.visualViewport?.removeEventListener('scroll',resizeEntry); invalidate(); clearPrivate(); emailForm.reset(); codeForm.reset(); claimForm.reset(); email=''; google.hidden=true; logout.hidden=true; unsubscribe(); });
 window.addEventListener('pageshow', event => { if (event.persisted) window.location.reload(); });
@@ -308,30 +336,7 @@ void callbackCompletion.then(async intent => {
   if(intent==='password-recovery'){
     const dialog=signInDialog(continueAsGuest);emailAccountPanel(dialog,true,afterPasswordSignIn,true);return;
   }
-  if (intent?.save) {
-    const current = generation;
-    const save = async () => {
-      if (disposed || current !== generation) return;
-      retry.disabled = true;
-      try {
-        await apiRequest('org/personal/save',{method:'POST',body:JSON.stringify(intent.save)},true);
-        if (disposed || current !== generation) return;
-        queuedAccountIntent(true);
-        location.replace(intent.destination);
-      } catch (error) {
-        if (!disposed && current === generation) {
-          if (document.querySelector('.account-entry')) updateEntry('unavailable','Your item could not be saved. You can retry or continue as a guest.');
-          else showError(error);
-          retrySave = save;
-        }
-      } finally { retry.disabled = false; }
-    };
-    await save();
-    return;
-  }
-  if (intent) queuedAccountIntent(true);
-  if(intent&& !['/account','/account?intent=request'].includes(intent.destination)){location.replace(intent.destination);return;}
-  onboardingAfterSignIn=intent?.destination==='/account';await refresh();
+  await completeAccountIntent(intent);
 }).catch(error => {
   initializing = false;
   if (!disposed) return refresh(error instanceof Error ? error.message : 'Sign-in could not be completed. Please try again.');

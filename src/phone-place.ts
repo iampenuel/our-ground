@@ -11,8 +11,16 @@ export function mountPhonePlace(root:HTMLElement,map:()=>SupportMap|null,backToL
   const el=<T extends HTMLElement=HTMLElement>(s:string)=>sheet.querySelector<T>(s)!;
   const extra=el('[data-place-extra]'),expand=el('[data-place-expand]');extra.id='phone-place-extra';
   let key:string|null=null,visible=false,lastPadding=-1,lastPhonePadding=0,lastMap:SupportMap|null=null;
+  let attribution:HTMLElement|null=null;
   const onMap=()=>phone.matches&&canvas.closest<HTMLElement>('#supportMapFrame')?.hidden===false&&!canvas.hidden;
   function measure(){
+    const credit=canvas.querySelector<HTMLElement>('.maplibregl-ctrl-attrib');
+    if(credit!==attribution){
+      if(attribution)resize.unobserve(attribution);
+      attribution=credit;
+      if(credit)resize.observe(credit);
+    }
+    if(phone.matches&&credit)sheet.style.setProperty('--place-credit-height',Math.ceil(credit.getBoundingClientRect().height)+'px');
     const area=canvas.getBoundingClientRect();
     const padding=sheet.hidden?0:Math.max(0,Math.min(Math.floor(area.height*.68),Math.ceil(area.bottom-sheet.getBoundingClientRect().top+6)));
     const current=map();
