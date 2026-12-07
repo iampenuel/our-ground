@@ -62,7 +62,7 @@ try{
   await brand.press('Enter');await p.locator('#home-title').waitFor();
   const invitation=p.locator('.eden-introduction');
   const phone=await p.evaluate(()=>matchMedia('(max-width:767px)').matches);
-  if(phone) assert(await invitation.isHidden());
+  if(phone && await invitation.isVisible()) assert.equal(await p.locator('[data-intro-open]').innerText(),'Chat with Eden');
   const launcherInvitation=await (phone?p.locator('.eden-launch'):invitation).evaluate(el=>{const r=el.getBoundingClientRect();return{left:r.left,right:r.right,top:r.top,bottom:r.bottom};});
   assert(launcherInvitation.left>=0&&launcherInvitation.right<=zoomed.width&&launcherInvitation.top>=0&&launcherInvitation.bottom<=zoomed.height,'Launcher invitation clips at 200%');
   evidence.push(['local-wordmark-actual-200.jpg',await p.screenshot({type:'jpeg',quality:82})]);

@@ -14,10 +14,21 @@ await mkdir(out,{recursive:true});
 const server=process.env.RECOVERY_BASE?null:await createServer({server:{host:'127.0.0.1',port:4298,strictPort:true,hmr:false,watch:null},logLevel:'error'});
 await server?.listen();
 const browser=await chromium.launch({channel:'chrome'}),report={status:'FAIL',scope:hosted?'protected compiled launcher UI with provider requests forbidden':'local launcher UI with provider requests forbidden',base,...(hosted?{sha}:{}),views:[]};
+async function admit(context) {
+ if (!hosted) return;
+ await protectRecoveryOrigin(context,base,process.env.VERCEL_OIDC_TOKEN);
+ const entrance=await context.newPage();
+ try {
+   await entrance.goto(base);
+   await entrance.getByRole('button',{name:"I'm 19 or older",exact:true}).click();
+   const revision=await entrance.evaluate(async()=> (await (await fetch('/ourground-build-evidence.json')).json()).source_commit);
+   assert.equal(revision,sha);
+ } finally {await entrance.close();}
+}
 try{
  for(const [name,width,height,motion]of[['desktop',1440,900,'no-preference'],['mobile',320,740,'no-preference'],['reduced',720,450,'reduce']]){
   const context=await browser.newContext({viewport:{width,height},reducedMotion:motion,...(name==='desktop'?{recordVideo:{dir:out,size:{width:1440,height:900}}}:{})});
-  if(hosted)await protectRecoveryOrigin(context,base,process.env.VERCEL_OIDC_TOKEN);
+  await admit(context);
   const page=await context.newPage(),calls=[],errors=[];page.on('pageerror',e=>errors.push(e.name));
   await page.route('**/eligibility',r=>r.fulfill({json:{eligible:true,denied:false}}));
   await page.route('**/api/v1/**',r=>{if(r.request().url().includes('/eden/hosted/'))calls.push(new URL(r.request().url()).pathname);return r.fulfill({json:{}});});
@@ -31,12 +42,38 @@ try{
   });
   await page.goto(base,{waitUntil:'domcontentloaded'});const bubble=page.locator('.eden-introduction');
   if(width<=767){
-    const launcher=page.getByRole('button',{name:'Chat with Eden',exact:true});await launcher.waitFor();
-    assert(await bubble.isHidden());await launcher.click();assert(await page.locator('#eden-panel').isVisible());
-    await page.locator('[data-minimize]').click();assert(await launcher.isVisible());assert(await bubble.isHidden());
-    assert.equal(await page.evaluate(()=>window.qaAutoAudio),0);
+    const launcher=page.locator('.eden-launch'),label=page.locator('[data-intro-open]'),dismiss=page.locator('[data-intro-dismiss]');
+    await launcher.waitFor();
+    assert.equal(await launcher.getAttribute('aria-label'),'Chat with Eden');
+    assert.equal(await label.innerText(),'Chat with Eden');
+    await bubble.waitFor();
+    for (const control of [launcher,label,dismiss]) {
+      const box=await control.boundingBox();
+      assert(box && box.width>=44 && box.height>=44 && box.x>=0 && box.y>=0 && box.x+box.width<=width && box.y+box.height<=height);
+    }
     await page.screenshot({path:join(out,'invitation-'+name+'.jpg'),quality:82});
-    report.views.push({name,width,height,invitation:false,launcher:true});await context.close();continue;
+    const menu=page.locator('.og-mobile-menu summary');await menu.click();assert(await launcher.isHidden());assert(await bubble.isHidden());
+    await menu.click();await launcher.waitFor();await bubble.waitFor();
+    if(name==='mobile'){
+      await dismiss.click();assert(await launcher.evaluate(el=>el===document.activeElement));
+      await page.reload();await launcher.waitFor();assert(await bubble.isHidden());
+      await launcher.click();
+    }else{
+      await label.click();
+    }
+    assert(await page.locator('#eden-panel').isVisible());
+    await page.locator('[data-minimize]').click();assert(await launcher.isVisible());assert(await bubble.isHidden());
+    await page.goto(base+'/about');await launcher.waitFor();assert(await bubble.isHidden());
+    await page.goto(base);await launcher.waitFor();assert(await bubble.isHidden());
+    const next=await context.newPage();await next.goto(base);await next.locator('.eden-launch').waitFor();assert(await next.locator('.eden-introduction').isHidden());await next.close();
+    await page.setViewportSize({width:390,height:377});
+    await page.waitForFunction(()=>{
+      const avatar=document.querySelector('.eden-launch').getBoundingClientRect();
+      const menu=document.querySelector('.og-mobile-menu summary').getBoundingClientRect();
+      return avatar.top>=menu.bottom && avatar.bottom<=innerHeight;
+    });
+    assert.equal(await page.evaluate(()=>window.qaAutoAudio),0);assert.deepEqual(calls,[]);assert.deepEqual(errors,[]);
+    report.views.push({name,width,height,invitation:true,opened:true,remembered:true});await context.close();continue;
   }
   await bubble.waitFor();
   let navigationModule='/src/eden/public-navigation.ts';
@@ -69,5 +106,13 @@ try{
   report.views.push({name,width,height,motion,entrance,geometry,refreshRestored:true,providerCalls:0,audioStarts:0});
   const video=page.video();await context.close();if(video)await rename(await video.path(),join(out,'invitation-desktop.webm'));
  }
+ const fresh=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
+ try{
+   await admit(fresh);
+   const tab=await fresh.newPage();await tab.goto(base);await tab.locator('[data-intro-open]').waitFor();
+   await tab.goto(base+'/about');await tab.locator('.eden-launch').waitFor();assert(await tab.locator('.eden-introduction').isHidden());
+   await tab.goto(base);await tab.locator('.eden-launch').waitFor();assert(await tab.locator('.eden-introduction').isHidden());
+   report.oncePerVisit=true;
+ }finally{await fresh.close();}
  report.status='PASS';
 }finally{await browser.close();await server?.close();await writeFile(join(out,'launcher-invitation.json'),JSON.stringify(report,null,2)+'\n');console.log(JSON.stringify(report));}

@@ -305,7 +305,7 @@ export function mountHostedEden(host:HTMLElement) {
   }
   function show(open:boolean,focus=true){
     panel.hidden=!open;launch.hidden=open;portrait.show(open);if(open)get('.eden-unread').hidden=true;launch.setAttribute('aria-expanded',String(open));document.body.classList.toggle('eden-assistant-open',open);
-    if(open){introduction.temporarilyHide();touch();void refreshEligibility();context();if(focus)get(mobile.matches?'[data-minimize]':'[data-expand]').focus({preventScroll:true});}
+    if(open){introduction.engage();touch();void refreshEligibility();context();if(focus)get(mobile.matches?'[data-minimize]':'[data-expand]').focus({preventScroll:true});}
     else {
       introduction.restore();
       if(!mobile.matches){live?.end();stopDictation();stopPlayback();cancelConsent();notify();if(showingSettings)showSettings(false);}

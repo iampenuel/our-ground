@@ -195,13 +195,18 @@
 
 .phone-eden { display:none; }
 @media (max-width: 767px), (orientation: landscape) and (max-height: 500px) and (max-width: 932px) and (pointer: coarse) {
-  #eden-assistant.eden-hosted .eden-launch { width:54px; height:54px; right:max(.85rem,env(safe-area-inset-right)); bottom:calc(max(.8rem,env(safe-area-inset-bottom)) + var(--phone-dock-lift,0px)); border-radius:50%; background:var(--phone-paper); border:1px solid var(--og-line); box-shadow:none; }
+  #eden-assistant.eden-hosted .eden-launch { width:54px; height:54px; right:max(.85rem,env(safe-area-inset-right)); bottom:calc(max(.8rem,env(safe-area-inset-bottom)) + var(--phone-dock-lift,0px)); border-radius:50%; background:var(--phone-paper); border:1px solid var(--og-line); box-shadow:0 1px 3px rgb(0 0 0 / 12%), 0 4px 10px rgb(0 0 0 / 9%); }
+  #eden-assistant.eden-hosted .eden-launch:active { box-shadow:0 1px 2px rgb(0 0 0 / 14%); }
+  @media (prefers-reduced-motion:reduce) { .eden-hosted .eden-launch:active { scale:1; } }
   .eden-hosted .eden-launch.call-active { outline:2px solid var(--og-ink); outline-offset:1px; }
   .eden-hosted .eden-launch:focus-visible { outline:var(--og-focus-ring); outline-offset:4px; }
-  .eden-hosted .eden-introduction { right:max(.8rem,env(safe-area-inset-right)); bottom:calc(max(.8rem,env(safe-area-inset-bottom)) + var(--phone-dock-lift,0px) + 61px); align-items:center; width:auto; max-width:calc(100% - 2rem); padding:0 .15rem 0 .8rem; border-radius:20px; }
+  .eden-hosted .eden-introduction { right:calc(max(.85rem,env(safe-area-inset-right)) + 62px); bottom:calc(max(.8rem,env(safe-area-inset-bottom)) + var(--phone-dock-lift,0px) + 4px); align-items:center; gap:0; width:max-content; max-width:calc(100% - 6rem); padding:0; border-radius:12px; background:var(--phone-paper); box-shadow:0 2px 6px rgb(0 0 0 / 7%); }
+  .eden-hosted[data-compact-invitation] .eden-introduction,
+  body:has(.og-mobile-menu[open]) .eden-hosted :is(.eden-introduction,.eden-launch:not(.call-active)) { visibility:hidden; }
+  .eden-hosted .eden-intro-open { padding:0 0 0 12px; font-weight:500; }
   .eden-hosted .eden-intro-open > span:first-child { display:none; }
   .eden-hosted .eden-intro-cue { font-size:.85rem; color:var(--og-ink); margin:0; }
-  .eden-hosted .eden-introduction .eden-icon { margin:0; }
+  .eden-hosted .eden-introduction .eden-icon { margin:0; color:var(--og-muted); }
   .eden-hosted.eden-hosted .eden-panel { --sheet:min(36rem,74dvh,calc(var(--eden-viewport-height,100dvh) - 1rem)); inset:auto; left:0; top:calc(var(--eden-viewport-top,0px) + var(--eden-viewport-height,100dvh) - var(--sheet)); width:100%; max-width:none; height:var(--sheet); border-radius:24px 24px 0 0; border:1px solid var(--og-line); background:var(--phone-paper); box-shadow:0 -4px 16px #201e1a0d; padding-bottom:env(safe-area-inset-bottom); box-sizing:border-box; }
   .eden-hosted.eden-expanded.eden-expanded .eden-panel,.eden-hosted.eden-keyboard-open .eden-panel { --sheet:calc(var(--eden-viewport-height,100dvh) - env(safe-area-inset-top)); }
   .eden-hosted .eden-panel::before { content:''; width:34px; height:4px; flex:none; margin:8px auto 0; border-radius:20px; background:#c6c9c1; }
@@ -257,7 +262,6 @@
 }
 
 @media (max-width: 767px), (orientation: landscape) and (max-height: 500px) and (max-width: 932px) and (pointer: coarse) {
-  #eden-assistant.eden-hosted .eden-introduction { display:none; }
   .eden-hosted .eden-message.command { margin-inline-start:auto; margin-inline-end:0; }
   .eden-hosted .eden-message:not(.command) { margin-inline-start:0; margin-inline-end:auto; }
   .eden-hosted .eden-message p { line-height:1.5; }

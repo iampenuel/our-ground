@@ -30,30 +30,80 @@ export function mountPhoneDock(host:HTMLElement,phone:MediaQueryList,open:()=>vo
     more.querySelector('[data-dock-mute]')!.setAttribute('aria-pressed',btn('[data-live-mute]')?.getAttribute('aria-pressed')||'false');
     launcher.setAttribute('aria-label',active&&phone.matches?'Open Eden · call active':'Chat with Eden');
     launcher.classList.toggle('call-active',active&&phone.matches);
-    cue.textContent=phone.matches?'Tap to chat':oldCue;
+    const invitationText = phone.matches ? 'Chat with Eden' : oldCue;
+    if (cue.textContent !== invitationText) cue.textContent = invitationText;
     heading.textContent=phone.matches?(callView?'Voice call':active?'Call active':'Chat with Eden'):oldHeading;
   }
-  // Reserve space only while actionable content overlaps the compact dock.
-  let frame=0;
-  function measure(){
-    frame=0;
-    if(!phone.matches||!panel.hidden){host.style.removeProperty('--phone-dock-lift');return;}
-    const viewport=window.visualViewport;
-    const bottom=(viewport?.offsetTop??0)+(viewport?.height??innerHeight);
-    const obstacles=document.querySelectorAll<HTMLElement>('.phone-place:not([hidden]),.og-hero-actions,.maplibregl-ctrl-bottom-right');
-    let lift=0;
-    for(const element of obstacles){
-      const box=element.getBoundingClientRect();
-      if(box.width&&box.right>innerWidth-78&&box.top<bottom-8&&box.bottom>bottom-80)lift=Math.max(lift,bottom-box.top+4);
+  const label = host.querySelector<HTMLElement>('.eden-introduction')!;
+  let frame = 0, lift = 0;
+
+  function measure() {
+    frame = 0;
+    if (!phone.matches || !panel.hidden) {
+      lift = 0;
+      host.style.removeProperty('--phone-dock-lift');
+      host.removeAttribute('data-compact-invitation');
+      return;
     }
-    host.style.setProperty('--phone-dock-lift',Math.ceil(Math.min(lift,Math.max(0,bottom-75)))+'px');
+    const avatar = launcher.getBoundingClientRect();
+    if (!avatar.width) return;
+    const side = !more.hidden ? more : !label.hidden ? label : launcher;
+    const row = side.getBoundingClientRect();
+    const viewport = window.visualViewport;
+    const top = (viewport?.offsetTop ?? 0) + 8;
+    const restingBottom = avatar.bottom + lift;
+    const bottom = Math.min(restingBottom, (viewport?.offsetTop ?? 0) + (viewport?.height ?? innerHeight) - 4);
+    const height = Math.max(avatar.height, row.height);
+    const controls: DOMRect[] = [], copy: DOMRect[] = [];
+    const relevant = (box: DOMRect) => box.width && box.right > row.left - 6 && box.left < avatar.right + 6 && box.top < bottom + 6 && box.bottom > top;
+    const app = document.getElementById('app');
+    const actions = 'a, button, input, select, textarea, summary, label, nav, .phone-place, .maplibregl-ctrl-bottom-right, .og-hero-actions';
+    const concealed = 'details:not([open]) > :not(summary), [hidden], [inert]';
+    for (const element of app?.querySelectorAll(actions) ?? []) {
+      if (element.closest(concealed)) continue;
+      const box = element.getBoundingClientRect();
+      if (relevant(box)) controls.push(box);
+    }
+    // Measure printed lines so the unoccupied end of a paragraph can still hold the portrait.
+    const lines = document.createRange();
+    for (const element of app?.querySelectorAll('p, h1, h2, h3, h4, .og-hero-values > div > span') ?? []) {
+      if (element.closest(concealed) || !relevant(element.getBoundingClientRect())) continue;
+      lines.selectNodeContents(element);
+      for (const rect of lines.getClientRects()) if (relevant(rect)) copy.push(rect);
+    }
+    function clearBottom(left: number, obstacles: DOMRect[]) {
+      let edge = bottom;
+      for (const rect of obstacles) {
+        if (rect.right > left - 6 && rect.top < edge + 6 && rect.bottom > edge - height - 6) edge = rect.top - 6;
+      }
+      return edge;
+    }
+    const descending = (a: DOMRect, b: DOMRect) => b.bottom - a.bottom;
+    const obstacles = [...controls, ...copy].sort(descending);
+    let edge = clearBottom(row.left, obstacles);
+    const compact = side === label && edge - height < top;
+    if (compact) edge = clearBottom(avatar.left, obstacles);
+    // On very short screens prioritize reaching every control, including a minimized call.
+    if (edge - height < top) edge = clearBottom(compact ? avatar.left : row.left, controls.sort(descending));
+    host.toggleAttribute('data-compact-invitation', compact);
+    lift = Math.max(0, Math.ceil(restingBottom - Math.max(edge, top + height)));
+    host.style.setProperty('--phone-dock-lift', lift + 'px');
   }
   function schedule(){if(!frame)frame=requestAnimationFrame(measure);}
   const changed=()=>{sync();schedule();};
-  phone.addEventListener('change',changed);window.addEventListener('scroll',schedule,{passive:true,capture:true});
-  window.visualViewport?.addEventListener('resize',schedule);document.addEventListener('eden:presentation',changed);document.addEventListener('ourground:place-sheet',schedule);
+  const observer = new ResizeObserver(schedule);
+  const app = document.getElementById('app');
+  if (app) observer.observe(app);
+  observer.observe(label);
+  observer.observe(more);
+  phone.addEventListener('change',changed);
+  window.addEventListener('scroll',schedule,{passive:true,capture:true});
+  window.visualViewport?.addEventListener('resize',schedule);
+  document.addEventListener('toggle',schedule,true);
+  document.addEventListener('eden:presentation',changed);
+  document.addEventListener('ourground:place-sheet',schedule);
   function placeOpened(){if(phone.matches&&!panel.hidden)minimize();schedule();}
   document.addEventListener('ourground:place-selected',placeOpened);
   changed();
-  return {sync,dispose(){cancelAnimationFrame(frame);phone.removeEventListener('change',changed);window.removeEventListener('scroll',schedule,true);window.visualViewport?.removeEventListener('resize',schedule);document.removeEventListener('eden:presentation',changed);document.removeEventListener('ourground:place-sheet',schedule);document.removeEventListener('ourground:place-selected',placeOpened);more.remove();}};
+  return {sync,dispose(){cancelAnimationFrame(frame);observer.disconnect();document.removeEventListener('toggle',schedule,true);phone.removeEventListener('change',changed);window.removeEventListener('scroll',schedule,true);window.visualViewport?.removeEventListener('resize',schedule);document.removeEventListener('eden:presentation',changed);document.removeEventListener('ourground:place-sheet',schedule);document.removeEventListener('ourground:place-selected',placeOpened);more.remove();}};
 }
