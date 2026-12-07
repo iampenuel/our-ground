@@ -28,5 +28,5 @@ export function accountEntryPanel(callback = false) {
 
 
 export function accountEntry(callback = false) {
-  return `<div class="account-entry">${homepagePreview.replace('<picture>','<picture><source media="(max-width: 767px), (orientation: landscape) and (max-height: 500px) and (max-width: 932px) and (pointer: coarse)" srcset="/images/our-ground/hero-courtyard-realistic-800.webp">')}${accountEntryPanel(callback)}</div>`;
+  return `<div class="account-entry">${homepagePreview.replace('<picture>','<picture><source media="(max-width: 767px), (orientation: landscape) and (max-height: 500px) and (max-width: 932px) and (pointer: coarse)" srcset="/images/our-ground/entry-courtyard-phone-group.webp">')}${accountEntryPanel(callback)}</div>`;
 }
