@@ -13,7 +13,7 @@ import { createEdenProvider, EdenProviderError } from './eden-provider.ts';
 import type { EdenModelRequest, EdenTextModel } from './eden-provider.ts';
 import type { Repository } from './app.ts';
 import { EDEN_LIVE_TOOL_DEFINITIONS } from '../shared/eden-live.ts';
-import { clarificationReply, conversationChoices, profileFacts, profileReply, socialClauses, validateConversationMemory, validSocialText, validSymbols, isEdenSurface, type EdenSurface } from '../shared/eden-conversation.ts';
+import { clarificationReply, conversationChoices, profileFacts, profileReply, socialClauses, edenReactions, validEdenReaction, isSocialTurn, validateConversationMemory, validSocialText, validSymbols, isEdenSurface, type EdenSurface } from '../shared/eden-conversation.ts';
 import { edenPublicPageFacts } from '../shared/eden-public-pages.ts';
 
 export type EdenAgentRepository = Pick<Repository, 'search' | 'detail'>;
@@ -329,12 +329,15 @@ export function createEdenAgent(environment: Record<string, string | undefined>,
       const {resourceIds:_ids,...publicContext}=context;
       const keys=choices.map((_,index)=>'choice-'+index);
       const hasSocialChoice=choices.some(choice=>choice.kind==='message'&&(choice.key==='greet'||choice.key==='thanks'));
+      const reactionAllowed=hasSocialChoice && isSocialTurn(symbols);
       const args=object(await invoke({signals:symbols, previous_public_intent:previous, page:publicContext, available_controls:controls,
         ...(hasSocialChoice?{social_clauses:socialClauses}:{}), assistant_profile:profileFacts, choices:choices.map((choice,i)=>({id:keys[i],...choice}))},
-        'You are Eden, the Our Ground guide. Interpret the visitor’s ordered public concepts in context. A correction replaces the old city: use the named intended city, not a city following negation. Distinguish a request to introduce yourself (identity) or explain your own capabilities from a donor request. A request verb is not a donation. A correction about Eden’s identity is not a city question. Choose search-and-open when the visitor explicitly requests both the search and a numbered result; the website will independently confirm both. Back then map from a resource detail uses back-to-map, not an arbitrary history destination. Respect map versus list and scroll versus opening a listing. Prefer a conversational greeting or thanks for small talk. For joining as an organization, choose the organizations page. Choose clarify when intent or city is ambiguous. Do not invent facts. Choose exactly one listed id. This is only a proposal. The app validates and executes actions and confirms their result. For greet or thanks, compose a short social_text. Start with one exact clause from social_clauses for that choice. Optionally add one exact follow_up clause or, for thanks, one different thanks clause. Use normal capitalization, punctuation and a space between clauses. A simple acknowledgment is enough when someone thanks you; do not restart their search. Do not add claims about a listing or promise anything. The clarify choice opens an application-owned clarifying question. Identity and capabilities use the verified assistant_profile. Select the listed profile choice with the most helpful focus (search, tour or limits). Return only the choice ID for any non-social choice.',
-        'choose_public_step',{type:'object',properties:{choice:{type:'string',enum:keys},social_text:{type:'string'}},additionalProperties:false,required:['choice']},signal));
-      if(!args || Object.keys(args).some(k=>k!=='choice'&&k!=='social_text') || typeof args.choice!=='string' || !keys.includes(args.choice))throw new EdenProviderError('EDEN_INVALID_AGENT_ACTION',502,'choice');
+        'You are Eden, the Our Ground guide. Interpret the visitor’s ordered public concepts in context. A correction replaces the old city: use the named intended city, not a city following negation. Distinguish a request to introduce yourself (identity) or explain your own capabilities from a donor request. A request verb is not a donation. A correction about Eden’s identity is not a city question. Choose search-and-open when the visitor explicitly requests both the search and a numbered result; the website will independently confirm both. Back then map from a resource detail uses back-to-map, not an arbitrary history destination. Respect map versus list and scroll versus opening a listing. Prefer a conversational greeting or thanks for small talk. For joining as an organization, choose the organizations page. Choose clarify when intent or city is ambiguous. Do not invent facts. Choose exactly one listed id. This is only a proposal. The app validates and executes actions and confirms their result. For greet or thanks, compose a short social_text. Start with one exact clause from social_clauses for that choice. Optionally add one exact follow_up clause or, for thanks, one different thanks clause. Use normal capitalization, punctuation and a space between clauses. A simple acknowledgment is enough when someone thanks you; do not restart their search. Do not add claims about a listing or promise anything. The clarify choice opens an application-owned clarifying question. Identity and capabilities use the verified assistant_profile. Select the listed profile choice with the most helpful focus (search, tour or limits). Return only the choice ID for any non-social choice.' + (reactionAllowed ? ' You may also react to this particular message. Choose wave to wave back to a greeting or heart to acknowledge a thank-you warmly. Omit reaction when you prefer to reply with words alone.' : ''),
+        'choose_public_step',{type:'object',properties:{choice:{type:'string',enum:keys},social_text:{type:'string'},...(reactionAllowed?{reaction:{type:'string',enum:[...edenReactions]}}:{})},additionalProperties:false,required:['choice']},signal));
+      if(!args || Object.keys(args).some(k=>k!=='choice'&&k!=='social_text'&&k!=='reaction') || typeof args.choice!=='string' || !keys.includes(args.choice))throw new EdenProviderError('EDEN_INVALID_AGENT_ACTION',502,'choice');
       const choice=choices[keys.indexOf(args.choice)];
+      const reaction=args.reaction;
+      if(reaction!==undefined && (!reactionAllowed || !validEdenReaction(reaction,choice)))throw new EdenProviderError('EDEN_INVALID_AGENT_OUTPUT',502,'social-output');
       if(choice.kind==='message'&&(choice.key==='identity'||choice.key==='capabilities')){
         const reply=profileReply(choice.key,choice.focus,symbols.includes('correction'));
         if(!reply)throw new EdenProviderError('EDEN_INVALID_AGENT_OUTPUT',502,'grounded-output');
@@ -348,7 +351,7 @@ export function createEdenAgent(environment: Record<string, string | undefined>,
       }
       if(choice.kind==='message'&&(choice.key==='greet'||choice.key==='thanks')){
         if(!validSocialText(args.social_text,choice.key))throw new EdenProviderError('EDEN_INVALID_AGENT_OUTPUT',502,'social-output');
-        return {engine:'gemini' as const,choice,reply:args.social_text};
+        return {engine:'gemini' as const,choice,reply:args.social_text,...(reaction?{reaction}:{})};
       }
       return {engine:'gemini' as const,choice};
     },

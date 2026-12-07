@@ -212,6 +212,7 @@
   .eden-hosted .eden-header-tools .eden-icon { pointer-events:auto; }
   .eden-hosted .eden-header-tools [data-close] { display:none; }
   .eden-hosted .eden-welcome,.eden-hosted .eden-message:not(.command) { width:fit-content; max-width:91%; border-radius:16px 16px 16px 4px; padding:.6rem .85rem; color:#252b28; background:#eeeee7; }
+  .eden-hosted .eden-reaction { margin-top:.35rem; padding:.1rem .45rem; border-radius:1rem; background:#f3f1ea; color:#35403a; font:600 .78rem/1.45 var(--og-sans); }
   .eden-hosted .eden-message.command { max-width:89%; color:white; background:#323c35; border-radius:16px 16px 4px 16px; }
   .eden-hosted .eden-message { margin:0 0 .6rem; }
   .eden-hosted .eden-message>p { font-size:1rem; line-height:1.45; }
