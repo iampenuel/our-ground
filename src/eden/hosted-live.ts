@@ -11,6 +11,7 @@ type Options={
   session:(signal:AbortSignal)=>Promise<boolean>;
   release:(callId:string,correlation:string)=>Promise<number>;
   changed:(active:boolean)=>void;
+  finishAction:(done:boolean)=>void;
   portrait:ReturnType<typeof mountHostedPortrait>;
 };
 function publicContext(){
@@ -49,13 +50,34 @@ export function mountHostedLive(host:HTMLElement,o:Options){
   const indicator=el('[data-live-input]'),caption=el('[data-live-caption]');
   let sessionState:EdenLiveSnapshot|undefined,lastSentAt=-Infinity,lastSignalAt=-Infinity;
   function resetCaption(){caption.querySelector('span')!.textContent='';caption.hidden=true;}
+  const waveform=host.querySelector<SVGSVGElement>('[data-call-wave]')!;
+  const line=waveform.querySelector('polyline')!;
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  const samples:number[]=Array(21).fill(0);
+  let lastSample=0;
+  function level(value:number){
+    if(waveform.hasAttribute('hidden')||reduced.matches||performance.now()-lastSample<45)return;
+    lastSample=performance.now();samples.shift();samples.push(Math.min(1,Math.max(0,Number.isFinite(value)?value:0)));
+    line.setAttribute('points',samples.map((amplitude,i)=>i*4+','+(10+(i%2?1:-1)*amplitude*9).toFixed(1)).join(' '));
+  }
   function renderMic(){
     const s=sessionState;if(!s)return;
     const fresh=s.microphoneForwarding&&performance.now()-lastSentAt<750;
     indicator.hidden=!s.microphoneActive;
     const detected=fresh&&performance.now()-lastSignalAt<350;
     const mic=s.microphoneMuted?'Microphone muted':!fresh?'Microphone paused':detected?'Detecting sound':'Microphone active';
+    const short=s.microphoneMuted?'Mic muted':fresh?'Mic on':'Mic paused';
     if(indicator.textContent!==mic)indicator.textContent=mic;
+    if(host.dataset.callMic!==short){
+      host.dataset.callMic=short;
+      const back=host.querySelector('.call-return'),compact=host.querySelector('[data-dock-call]');
+      if(back)back.textContent='Return to call · '+short;
+      if(compact){
+        compact.textContent='Call · '+short;
+        compact.setAttribute('aria-label','Return to call · '+short);
+      }
+      host.querySelector('.eden-launch.call-active')?.setAttribute('aria-label','Open Eden · call active · '+short);
+    }
     indicator.dataset.signal=String(detected);
     const playing=(s.diagnostic?.playbackStarts??0)>(s.diagnostic?.playbackEnds??0);
     const label=s.reason??(s.phase==='listening'?(fresh?'Listening':'Waiting for microphone audio…'):s.phase==='speaking'&&!playing?'Thinking…':labels[s.phase]);
@@ -87,7 +109,10 @@ export function mountHostedLive(host:HTMLElement,o:Options){
   function update(s:EdenLiveSnapshot){
     const active=!['idle','ended','error','permission-required'].includes(s.phase);
     host.dataset.livePhase=s.phase;actions.hidden=!active;call.hidden=active||!consent.hidden;
-    mute.textContent=s.microphoneMuted?'Unmute':'Mute';mute.setAttribute('aria-pressed',String(s.microphoneMuted));
+    if(!active&&['ended','error','permission-required'].includes(s.phase))host.dataset.surface='chat';
+    waveform.toggleAttribute('hidden',!active);
+    if(!active||!s.microphoneForwarding&&(s.diagnostic?.playbackStarts??0)<=(s.diagnostic?.playbackEnds??0)){samples.fill(0);line.setAttribute('points','0,10 80,10');}
+    el('[data-mute-label]').textContent=s.microphoneMuted?'Unmute':'Mute';mute.setAttribute('aria-pressed',String(s.microphoneMuted));
     el('[data-live-interrupt]').hidden=!['introducing','speaking','processing'].includes(s.phase);
     sessionState=s;renderMic();
     // Playback events reflect the PCM player's scheduled audible interval.
@@ -163,17 +188,21 @@ export function mountHostedLive(host:HTMLElement,o:Options){
     releaseToken:release,
     async onToolCall(tool,signal,turn){
       if(!executor)throw Error('Call ended.');
-      const result=await executor(tool,signal,turn);
-      return {...result,context:edenLiveModelContext(result.context)};
+      let confirmed=false;
+      try{
+        const result=await executor(tool,signal,turn);
+        confirmed=result.outcome==='done'&&!signal.aborted;
+        return {...result,context:edenLiveModelContext(result.context)};
+      }finally{o.finishAction(confirmed);}
     },
     onState:update,onTranscript(){},
     onUnplayedCaption:text=>{caption.querySelector('span')!.textContent=text;caption.hidden=false;},
-    onInputLevel:level=>{if(level>.06)lastSignalAt=performance.now();},
+    onInputLevel:value=>{if(value>.06)lastSignalAt=performance.now();if(!spoken)level(value);},
     onInputSent:()=>{const now=performance.now(),resumed=now-lastSentAt>750;lastSentAt=now;if(resumed)renderMic();},
-    onAudioLevel:level=>{if(spoken)o.portrait.level(level);}
+    onAudioLevel:value=>{if(spoken){o.portrait.level(value);level(value);}}
   });
   const closeConsent=()=>{consent.hidden=true;call.hidden=false;o.changed(false);};
-  el('[data-live-cancel]').onclick=()=>{cancelPreflight();closeConsent();state.textContent='';call.focus();};
+  el('[data-live-cancel]').onclick=()=>{cancelPreflight();host.dataset.surface='chat';closeConsent();state.textContent='';call.focus();};
   confirm.onclick=()=>{
     if(preflight||confirm.disabled||consent.hidden)return;
     resetCaption();lastSentAt=lastSignalAt=-Infinity;correlation=crypto.randomUUID();tokenStatus=undefined;details.hidden=true;details.open=false;closeConsent();void live.start({microphoneConsent:true});
@@ -184,7 +213,7 @@ export function mountHostedLive(host:HTMLElement,o:Options){
   return {
     async prompt(){
       if(preflight)return;
-      if(performance.now()<retryBlockedUntil){state.textContent=retryMessage;return;}
+      if(performance.now()<retryBlockedUntil){host.dataset.surface='chat';state.textContent=retryMessage;return;}
       o.changed(true);state.textContent='Checking voice availability…';consent.hidden=false;call.hidden=true;
       confirm.disabled=true;el('[data-live-cancel]').focus();
       const check=new AbortController();preflight=check;
@@ -205,7 +234,7 @@ export function mountHostedLive(host:HTMLElement,o:Options){
           rememberRetry(error,state.textContent);
           remember({reference:correlation,stage:'availability',service:error.code,serviceHTTP:error.status,retryAt:error.retryAt,resetAt:error.resetAt});
         }
-        closeConsent();call.focus();
+        host.dataset.surface='chat';closeConsent();call.focus();
       }finally{
         clearTimeout(timeout);
         if(preflight===check){preflight=undefined;confirm.disabled=false;}
