@@ -86,7 +86,15 @@ try {
     const reply=page.getByText('You are welcome!',{exact:true});
     await reply.waitFor();await draft.fill('Keep this draft');
     await page.locator('[data-live-start]').click();
-    await page.locator('[data-live-confirm]').click();
+    const confirm=page.locator('[data-live-confirm]'),panel=page.locator('#eden-panel');
+    await confirm.waitFor();
+    const defaultHeight=(await panel.boundingBox()).height;
+    const consentCopy=page.locator('[data-live-consent] p');
+    const oldSize=await consentCopy.evaluate(copy=>{const previous=copy.style.fontSize;copy.style.fontSize='1.65rem';return previous;});
+    const largerHeight=(await panel.boundingBox()).height;
+    assert(largerHeight>defaultHeight+20,'Call consent expands when text is enlarged');
+    await consentCopy.evaluate((copy,previous)=>copy.style.fontSize=previous,oldSize);
+    await confirm.click();
     await page.waitForFunction(()=>document.querySelector('[data-live-phase]')?.dataset.livePhase==='listening');
     const controls=page.getByRole('group',{name:'Call controls'}),mute=controls.locator('[data-live-mute]');
     assert.deepEqual(await controls.locator('button').allInnerTexts(),['Mute','Back to chat','End call']);
@@ -96,9 +104,29 @@ try {
     }));
     assert(discs.every(d=>d.w===56&&d.h===56&&d.icon===24&&d.y===discs[0].y));
     assert(Math.abs((discs[1].x-discs[0].x)-(discs[2].x-discs[1].x))<1);
-    const panel=page.locator('#eden-panel'),box=await panel.boundingBox();
+    const box=await panel.boundingBox();
     assert(box.x>=0&&box.x+box.width<=viewport.width+1);
     if(viewport.width>767)assert(box.x>viewport.width/2);
+    // Resize the same connected call and measure the visible distance below its timer.
+    const sizes=viewport.width<768?[viewport]:[{width:1280,height:800},{width:1920,height:1080},viewport];
+    for(const size of sizes){
+      await page.setViewportSize(size);
+      await page.waitForFunction(()=>document.querySelector('[data-live-clock]')?.textContent.includes('remaining'));
+      const geometry=await panel.evaluate(panel=>{
+        const rect=panel.getBoundingClientRect(),timer=panel.querySelector('[data-live-clock]').getBoundingClientRect();
+        const header=panel.querySelector('.eden-header'),portrait=header.querySelector('.eden-portrait').getBoundingClientRect();
+        const padding=Number.parseFloat(getComputedStyle(panel).paddingBottom)||0;
+        return {width:innerWidth,height:rect.height,bottom:innerHeight-rect.bottom,right:innerWidth-rect.right,
+          timerInset:Math.round(rect.bottom-timer.bottom-padding),portrait:portrait.width,divider:getComputedStyle(header).borderBottomWidth};
+      });
+      assert(geometry.timerInset>=24&&geometry.timerInset<=32,JSON.stringify(geometry));
+      assert.equal(geometry.portrait,size.width<768?80:88);assert.equal(geometry.divider,'0px');
+      assert(Math.abs(geometry.bottom-(size.width<768?0:20))<2);
+      assert(Math.abs(geometry.right-(size.width<768?0:20))<2);
+      assert.match(await page.locator('[data-live-clock]').innerText(),/^\d+:\d{2} remaining$/);
+      console.log('Call layout',JSON.stringify(geometry));
+      if(output)await page.screenshot({path:output+'/layout-'+size.width+'.png'});
+    }
     const wave=page.locator('[data-call-wave]');
     const heights=()=>[...document.querySelectorAll('[data-call-wave] span')].map(bar=>bar.getBoundingClientRect().height);
     const quiet=()=>[...document.querySelectorAll('[data-call-wave] span')].every(bar=>Math.abs(bar.getBoundingClientRect().height-3)<.1);
@@ -120,6 +148,8 @@ try {
     wire.send(JSON.stringify({serverContent:{modelTurn:{parts:[{inlineData:{data:replyPCM,mimeType:'audio/pcm;rate=24000'}}]}}}));
     wire.send(JSON.stringify({serverContent:{generationComplete:true,turnComplete:true}}));
     await page.waitForFunction(()=>document.querySelector('[data-eden-state=speaking]'));
+    assert(await page.locator('[data-live-interrupt]').isVisible());
+    assert((await panel.boundingBox()).height>box.height+25,'The contextual interrupt control expands the panel');
     await mute.click();assert.equal(await mute.getAttribute('aria-pressed'),'true');
     await page.waitForFunction(moving);
     const playbackPeak=Math.max(...await page.evaluate(heights));

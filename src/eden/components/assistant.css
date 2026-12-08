@@ -244,10 +244,10 @@
   .eden-hosted .eden-footer button,.eden-hosted .eden-live-strip button { min-height:44px; min-width:44px; }
   .eden-hosted .eden-consent label { min-height:44px; }
   .eden-hosted .eden-live-strip { padding:.2rem 1rem; }
-  .eden-hosted[data-surface=call] :is(.eden-body,.eden-composer,.eden-footer) { display:none; }
-  .eden-hosted[data-surface=call] .eden-panel { --sheet:min(27rem,70dvh,calc(var(--eden-viewport-height,100dvh) - 1rem)); }
-  .eden-hosted[data-surface=call] .eden-portrait { width:70px; height:70px; }
-  .eden-hosted[data-surface=call] .eden-live-strip { display:flex; flex-direction:column; align-items:center; flex:1; max-height:none; overflow:auto; text-align:center; padding:.5rem 1.25rem; }
+  .eden-hosted[data-surface=call] .eden-panel {
+    bottom:max(0px,calc(100dvh - var(--eden-viewport-height,100dvh) - var(--eden-viewport-top,0px)));
+  }
+  .eden-hosted[data-surface=call] .eden-portrait { width:80px; height:80px; }
   .eden-hosted[data-surface=call] [data-live-state] { order:-1; font-size:1rem; }
   .eden-hosted .compact-call:not([hidden]) { position:static; min-height:50px; max-width:calc(100vw - 5.5rem); border:1px solid var(--og-line); border-radius:16px; background:var(--phone-paper); }
   .compact-call button { flex:1; min-height:44px; min-width:44px; border:0; background:transparent; color:#27352b; font:600 .8rem var(--og-sans); }
@@ -281,19 +281,25 @@
 
 /* Full call controls share the same session and presentation on both layouts. */
 .eden-hosted[data-surface=call] :is(.eden-body,.eden-composer,.eden-footer,.eden-page) { display:none; }
-.eden-hosted[data-surface=call] .eden-panel { background:#faf9f6; color:#292825; }
-.eden-hosted[data-surface=call] .eden-live-strip {
-  display:flex; flex:1; min-height:0; max-height:none; flex-direction:column;
-  align-items:center; padding:8px 16px 16px; overflow:auto; text-align:center;
+.eden-hosted[data-surface=call] .eden-panel {
+  top:auto; height:auto; min-height:0; max-height:calc(var(--eden-viewport-height,100dvh) - max(12px,env(safe-area-inset-top)));
+  background:#faf9f6; color:#292825; overflow-y:auto; overscroll-behavior:contain;
 }
-.eden-hosted .eden-call-summary { font-weight:600; }
-.eden-hosted .eden-live-strip [data-live-input] { margin:4px 0; font-size:.875rem; color:#504e49; }
-.eden-hosted .eden-call-wave:not([hidden]) { display:flex; flex:none; align-items:center; justify-content:center; gap:3px; height:20px; margin:3px 0; }
+.eden-hosted[data-surface=call] .eden-header { min-height:0; padding-bottom:0; border:0; background:transparent; gap:8px; }
+.eden-hosted[data-surface=call] .eden-heading > span { display:none; }
+.eden-hosted[data-surface=call] .eden-live-strip {
+  display:flex; flex:0 0 auto; min-height:0; max-height:none; flex-direction:column;
+  align-items:center; gap:6px; padding:8px 20px 28px; overflow:visible; text-align:center;
+}
+.eden-hosted .eden-live-strip .eden-call-summary { margin:0; font-weight:600; }
+.eden-hosted .eden-live-strip .eden-call-summary:empty { display:none; }
+.eden-hosted .eden-live-strip [data-live-input] { margin:0; font-size:.875rem; color:#504e49; }
+.eden-hosted .eden-call-wave:not([hidden]) { display:flex; flex:none; align-items:center; justify-content:center; gap:3px; height:20px; margin:0; }
 .eden-hosted .eden-call-wave span { width:3px; height:20px; border-radius:2px; background:#69665f; transform:scaleY(.15); }
 @media(prefers-reduced-motion:no-preference) { .eden-hosted .eden-call-wave span { transition:transform 95ms ease-out; } }
 .eden-hosted .eden-live-strip [data-live-actions]:not([hidden]) {
   display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); align-items:start;
-  width:min(100%,280px); gap:8px; flex:none; margin:12px 0;
+  width:min(100%,280px); gap:8px; flex:none; margin:6px 0 0;
 }
 .eden-hosted .eden-live-strip [data-live-actions] > button {
   display:grid; justify-items:center; align-content:start; gap:8px; min-width:0;
@@ -311,7 +317,7 @@
 .eden-hosted [data-live-actions] button:active .call-disc { filter:brightness(.92); }
 .eden-hosted .eden-live-strip button:focus-visible { outline:3px solid #393733; outline-offset:2px; }
 .eden-hosted [data-live-clock]:empty { display:none; }
-.eden-hosted [data-live-clock] { color:#56534d; }
+.eden-hosted [data-live-clock] { order:2; margin:2px 0 0; color:#56534d; font-size:.875rem; line-height:1.4; }
 .eden-hosted .eden-live-strip [data-live-interrupt] { min-height:44px; border:0; background:transparent; color:#45423e; text-decoration:underline; }
 .eden-hosted[data-surface=chat]:has(.call-return:not([hidden])) .eden-live-strip > :not(.call-return) { display:none; }
 .eden-hosted .eden-live-strip .call-return:not([hidden]) {
@@ -320,11 +326,10 @@
 }
 .eden-hosted[data-surface=call] .eden-live-strip [data-live-details] { font-size:.8rem; max-width:100%; }
 @media (min-width:768px) and (min-height:501px), (min-width:933px), (min-width:768px) and (pointer:fine) {
-  .eden-hosted[data-surface=call]:not(.eden-expanded) .eden-panel { height:min(27rem,calc(100dvh - 3rem)); }
-  .eden-hosted[data-surface=call] .eden-header { position:relative; display:flex; flex-direction:column; align-items:center; gap:6px; text-align:center; padding:24px 50px 8px; }
+  .eden-hosted[data-surface=call] .eden-panel { bottom:max(1.25rem,env(safe-area-inset-bottom)); max-height:calc(100dvh - 2.5rem); }
+  .eden-hosted[data-surface=call] .eden-header { position:relative; display:flex; flex-direction:column; align-items:center; gap:8px; text-align:center; padding:20px 52px 0; }
   .eden-hosted[data-surface=call] .eden-header-tools { position:absolute; right:10px; top:10px; }
-  .eden-hosted[data-surface=call] .eden-portrait { width:76px; height:76px; }
-  .eden-hosted[data-surface=call] .eden-heading > span { display:none; }
+  .eden-hosted[data-surface=call] .eden-portrait { width:88px; height:88px; }
   .eden-hosted .compact-call:not([hidden]) { position:fixed; right:calc(96px + env(safe-area-inset-right,0px)); bottom:max(24px,env(safe-area-inset-bottom)); display:flex; gap:2px; align-items:center; padding:2px 6px; background:#f3f1eb; border:1px solid #bbb8ae; border-radius:14px; }
   .eden-hosted .compact-call button { min-height:44px; min-width:44px; border:0; color:#35332e; background:transparent; }
 }
