@@ -40,15 +40,27 @@ export function mountHostedEden(host:HTMLElement) {
   let voicePreference=stored(voiceKey);
 
   const dock=mountPhoneDock(host,mobile,()=>show(true),()=>show(false));
-  const more=host.querySelector<HTMLButtonElement>('[data-live-more]');
-  const options=host.querySelector<HTMLElement>('#eden-call-options');
-  const setMore=(open:boolean)=>{if(options)options.hidden=!open;more?.setAttribute('aria-expanded',String(open));};
-  more?.addEventListener('click',()=>setMore(Boolean(options?.hidden)));
-  host.querySelector('[data-call-chat]')?.addEventListener('click',()=>{host.dataset.surface='chat';setMore(false);dock.sync();get('[data-minimize]').focus();});
-  host.querySelector('[data-call-minimize]')?.addEventListener('click',()=>show(false));
+  let actionPanel:DOMRect|undefined;
+  host.querySelector('[data-call-chat]')?.addEventListener('click',()=>{
+    actionPanel=undefined;host.dataset.surface='chat';dock.sync();get('.call-return').focus({preventScroll:true});
+  });
   const latest=get<HTMLButtonElement>('[data-latest]');
   latest.onclick=()=>{body.scrollTop=body.scrollHeight;latest.hidden=true;log.lastElementChild?.querySelector<HTMLElement>('button')?.focus({preventScroll:true});};
-  function beforeAction(){if(mobile.matches&&!panel.hidden)show(false,false);}
+  function beforeAction(){
+    if(panel.hidden||!mobile.matches&&!liveActive)return;
+    if(liveActive)actionPanel=panel.getBoundingClientRect();
+    show(false,false);
+  }
+  function finishCallAction(done:boolean){
+    const previous=actionPanel;actionPanel=undefined;
+    if(!done||!previous||!panel.hidden||!liveActive)return;
+    // Discovery pages need the available space for their list, map and selected card.
+    if(/^\/(?:support|give|discover|resources)(?:\/|$)/.test(location.pathname))return;
+    const focused=document.activeElement?.closest('main a,main button,main input,main [tabindex]');
+    const target=focused?.getBoundingClientRect();
+    if(target&&target.left<previous.right&&target.right>previous.left&&target.top<previous.bottom&&target.bottom>previous.top)return;
+    show(true,false);
+  }
   document.addEventListener('eden:before-page-action',beforeAction);
   function notify(text=''){status.hidden=!text;status.textContent=text;}
   function controls(){
@@ -60,7 +72,6 @@ export function mountHostedEden(host:HTMLElement) {
     get<HTMLButtonElement>('[data-send]').disabled ||= liveActive||liveLoading;
     get('[data-pending]').hidden=!turn;
     dock.sync();
-    if(!liveActive)setMore(false);
     if(panel.hidden&&liveActive)introduction.temporarilyHide();
     const liveStart=host.querySelector<HTMLButtonElement>('[data-live-start]');
     if(liveStart)liveStart.disabled=Boolean(turn||dictation||playback||pending||accepting||liveLoading);
@@ -278,7 +289,7 @@ export function mountHostedEden(host:HTMLElement) {
     try{
       const {mountHostedLive}=await import('./hosted-live');
       if(generation!==epoch||(!mobile.matches&&panel.hidden))return;
-      live??=mountHostedLive(host,{request,session:startSession,portrait,changed:active=>{liveActive=active;controls();},
+      live??=mountHostedLive(host,{request,session:startSession,portrait,finishAction:finishCallAction,changed:active=>{liveActive=active;if(!active)actionPanel=undefined;controls();},
         release:(callId,reference)=>{if(!session)return Promise.resolve(401);return callRelease=fetch('/api/v1/eden/hosted/live/end',{method:'POST',credentials:'same-origin',keepalive:true,signal:AbortSignal.timeout(6000),
           headers:{'Content-Type':'application/json','x-eden-correlation-id':reference,Authorization:'Bearer '+session},body:JSON.stringify({callId,noticeVersion:EDEN_NOTICE_VERSION})}).then(r=>r.status);}
       });
@@ -298,11 +309,12 @@ export function mountHostedEden(host:HTMLElement) {
     if(viewport){host.style.setProperty('--eden-viewport-height',viewport.height+'px');host.style.setProperty('--eden-viewport-top',viewport.offsetTop+'px');}
   }
   function show(open:boolean,focus=true){
+    if(focus)actionPanel=undefined;
     panel.hidden=!open;launch.hidden=open;portrait.show(open);if(open)get('.eden-unread').hidden=true;launch.setAttribute('aria-expanded',String(open));document.body.classList.toggle('eden-assistant-open',open);
     if(open){introduction.engage();touch();void refreshEligibility();context();if(focus)get(mobile.matches?'[data-minimize]':'[data-expand]').focus({preventScroll:true});}
     else {
       introduction.restore();
-      if(!mobile.matches){live?.end();stopDictation();stopPlayback();cancelConsent();notify();if(showingSettings)showSettings(false);}
+      if(!mobile.matches&&!liveActive){stopDictation();stopPlayback();cancelConsent();notify();if(showingSettings)showSettings(false);}
       if(focus||panel.contains(document.activeElement))launch.focus({preventScroll:true});
     }
     layout();controls();document.dispatchEvent(new Event('eden:presentation'));

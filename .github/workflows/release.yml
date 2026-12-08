@@ -56,6 +56,7 @@ jobs:
           node tests/eden-conversation-reliability.browser.mjs
           node tests/phone-eden.browser.mjs
           node tests/eden-live-availability.browser.mjs
+          node tests/eden-call-controls.browser.mjs
           node tests/eden-pointer-browser.mjs
           node tests/organization-oauth-browser.mjs
           node tests/v2-account-browser.mjs
