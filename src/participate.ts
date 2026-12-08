@@ -19,12 +19,6 @@ const opportunities = [
     label: 'Plan a food donation',
     href: 'https://www.feedingamerica.org/ways-to-give/food-donations',
   },
-  {
-    title: 'Give money.',
-    description: 'Explore ways to contribute directly through Feeding America’s official website.',
-    label: 'Explore financial gifts',
-    href: 'https://www.feedingamerica.org/ways-to-give',
-  },
 ];
 
 function givePage() {
@@ -32,14 +26,14 @@ function givePage() {
     <section class="og-entry-intro og-entry-intro--give" aria-labelledby="entry-title">
       <div><p class="og-eyebrow">Give support</p>
         <h1 class="og-display" id="entry-title">Put your generosity<br>to work.</h1>
-        <p class="og-entry-lead"><span class="wide-copy">Give time, food, or money to support people in your community. Start with a food bank and arrange your contribution directly with the organization.</span><span class="phone-copy">Give time, food or money directly to a local food bank.</span></p>
-        <div class="og-entry-actions"><a class="og-button og-button--dark" href="#ways-to-give">Explore ways to give ${arrow}</a></div>
+        <p class="og-entry-lead"><span class="wide-copy">Find a local organization where you can contribute food, supplies, or time, individually or with a group.</span><span class="phone-copy">Find a local organization to support with food, supplies, or time.</span></p>
+        <div class="og-entry-actions"><a class="og-button og-button--dark" href="#giving-discovery">Find places to give ${arrow}</a></div>
       </div><figure class="og-editorial-photo">${photograph('community-health-outreach-editorial', '', true)}</figure>
     </section>
     <div id="giving-discovery"></div>
     <section class="og-giving" aria-labelledby="ways-to-give">
-      <h2 class="og-display" id="ways-to-give" tabindex="-1">Choose how to give.</h2>
-      <p>These links open Feeding America’s official site. Our Ground does not handle payments or volunteer registrations.</p>
+      <h2 class="og-display" id="ways-to-give" tabindex="-1">National food bank resources.</h2>
+      <p>Feeding America can also help you contact a food bank elsewhere in the United States.</p>
       <div class="og-giving-paths">${opportunities.map(item => `
         <article><h3 class="og-display">${item.title}</h3><p>${item.description}</p>
           <a class="og-text-link" href="${item.href}" rel="external noreferrer">${item.label} ${arrow}</a></article>`).join('')}</div>
@@ -50,10 +44,10 @@ function organizationPage(enrollment = false) {
   if (!enrollment) return `
     <section class="og-entry-intro og-entry-intro--organizations" aria-labelledby="entry-title">
       <div><p class="og-eyebrow">For organizations</p><h1 class="og-display" id="entry-title">Care for your<br>public listing.</h1>
-        <p class="og-entry-lead">Find your listing in the public directory and report a correction. Organization enrollment and community-need submissions are currently closed.</p>
-        <div class="og-entry-actions"><a class="og-button og-button--dark" href="/support">Find your public listing ${arrow}</a></div>
+        <p class="og-entry-lead">Giving as a business, club, or community group? Search for an organization to support and contact it directly. You can also find your own service listing and request a correction.</p>
+        <div class="og-entry-actions"><a class="og-button og-button--dark" href="/give#giving-discovery">Give as an organization ${arrow}</a><a class="og-button og-button--paper" href="/support">Find your public listing ${arrow}</a></div>
       </div><figure class="og-editorial-photo">${photograph('community-resource-exterior-editorial', '', true)}</figure>
-    </section><section class="og-entry-sections" id="listing-corrections"><h2 class="og-display">Report a correction.</h2>
+    </section><section class="og-entry-sections" id="listing-corrections"><h2 class="og-display">Report a correction.</h2><p>Listing management requires verified, scoped access. New access requests and publication of community needs are currently closed.</p>
       <p>Send the listing URL and a public source for the change to <a href="mailto:ourground-support@googlegroups.com">ourground-support@googlegroups.com</a>.</p></section>`;
   return `
     <section class="og-entry-intro og-entry-intro--organizations" aria-labelledby="entry-title">

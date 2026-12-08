@@ -142,7 +142,7 @@ export function createHostedEden(deps:Dependencies,env:Environment,options:Optio
         const context=validateEdenAgentContext(body.context);
         if(body.noticeVersion!==EDEN_NOTICE_VERSION||!context||context.directory!=='public'||context.synthetic)reject(422,'EDEN_INVALID_REQUEST','Use the current public page.');
         await capacity(false);
-        const decision=await agent.understand(body.symbols,context,body.controls,body.previous,request.signal);
+        const decision=await agent.understand(body.symbols,context,body.controls,body.previous,request.signal,request.headers.get('x-eden-reactions')!=='off');
         if(await store(['GET',sessionKey])!==storedBinding)reject(401,'EDEN_SESSION_EXPIRED','The session ended.');
         return response(await withSpeech(decision,'reply' in decision?decision.reply:undefined));
       }

@@ -81,7 +81,7 @@ export function mountHostedEden(host:HTMLElement) {
     if(user)row.id='eden-message-'+crypto.randomUUID();
     p.textContent=text;row.append(p);log.append(row);while(log.childElementCount>16)log.firstElementChild?.remove();
     if(!user&&mobile.matches){
-      // Keep the optional feedback action on the latest reply. Reactions stay on their originating message.
+      // Keep the optional feedback action on the latest reply.
       log.querySelector('.eden-feedback')?.remove();
       row.id='eden-reply-'+crypto.randomUUID();
       const feedback=document.createElement('button');feedback.type='button';feedback.className='phone-eden eden-feedback';
@@ -152,6 +152,7 @@ export function mountHostedEden(host:HTMLElement) {
   async function request(path:string,data:unknown,signal?:AbortSignal,correlationId?:string){
     const headers:Record<string,string>={'Content-Type':'application/json'};if(session)headers.Authorization='Bearer '+session;
     if(correlationId)headers['x-eden-correlation-id']=correlationId;
+    if(path==='understand'&&mobile.matches)headers['x-eden-reactions']='off';
     const endpoint=textEndpoint(path);
     let res:Response;
     try{
@@ -215,13 +216,6 @@ export function mountHostedEden(host:HTMLElement) {
       notify(aiAvailable?'Thinking…':'AI chat is unavailable. Checking page commands…');
       const result=await conversation.run({text,messageId:row.id,signal:controller.signal,request,onStatus:(label:string)=>{if(id!==generation)return;if(label==='Using the page control…'){portrait.state('searching');beforeAction();}notify(label);},onAction:()=>{actionStarted=true;},aiAvailable},trace);
       if(id!==generation||controller.signal.aborted)return;
-      const reaction=result.reaction;
-      if(reaction && row.parentNode===log && row.id===reaction.messageId && !row.querySelector('.eden-reaction')){
-        const badge=document.createElement('span');
-        badge.className='phone-eden eden-reaction';badge.setAttribute('role','img');
-        badge.setAttribute('aria-label',reaction.kind==='heart'?'Eden reacted with a heart':'Eden waved back');
-        badge.textContent=reaction.kind==='heart'?'♥ Eden':'👋 Eden';row.append(badge);
-      }
       portrait.state(result.outcome==='confirmed'?'success':result.outcome==='clarification'?'clarifying':'unable');lastReply=result;message(result.reply);if(panel.hidden)get('.eden-unread').hidden=false;notify(aiAvailable?'':'AI chat is unavailable. Page commands still work.');
     }catch(e){
       const error=transportError(e);

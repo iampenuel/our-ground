@@ -61,12 +61,11 @@ try{
   await page.locator('#locationInput').waitFor();assert.equal(new URL(page.url()).pathname,'/support');
   await page.locator('header .og-brand').click();await hero.waitFor();
   await actions.getByRole('link',{name:'Give support',exact:true}).click();
-  await page.getByRole('link',{name:'Explore ways to give'}).click();
-  assert.equal(new URL(page.url()).hash,'#ways-to-give');
-  assert.deepEqual(await page.locator('#main a[rel~="external"]').evaluateAll(links=>links.map(link=>link.href)),[
+  await page.getByRole('link',{name:'Find places to give'}).click();
+  assert.equal(new URL(page.url()).hash,'#giving-discovery');
+  assert.deepEqual(await page.locator('.og-giving a[rel~="external"]').evaluateAll(links=>links.map(link=>link.href)),[
     'https://www.feedingamerica.org/take-action/volunteer',
     'https://www.feedingamerica.org/ways-to-give/food-donations',
-    'https://www.feedingamerica.org/ways-to-give',
   ]);
   await page.goto(base+'/organizations');
   await page.getByRole('link',{name:'Organization sign in',exact:true}).click();
@@ -81,7 +80,7 @@ try{
   await page.goBack();
   await page.getByRole('heading',{name:'Request listing access.'}).waitFor();
   claimsOpen=false; await page.reload();
-  await page.getByText(/Organization enrollment and community-need submissions are currently closed/).waitFor();
+  await page.getByText(/New access requests and publication of community needs are currently closed/).waitFor();
   assert.equal(await page.getByRole('link',{name:'Request access',exact:true}).count(),0);
   await page.getByRole('link',{name:/Find your public listing/}).click();
   await page.locator('[data-category="community"]').click();

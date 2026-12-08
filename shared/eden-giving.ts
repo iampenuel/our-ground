@@ -23,7 +23,14 @@ export function reduceGivingRequest(raw: string, context?: EdenGivingContext) {
     const cityId = normalizeEdenCityId(search[2]);
     if (cityId) return { goal: 'find-opportunities' as const, contributionType: search[1] as ContributionType, cityId, radius: Number(search[3] ?? 10) as EdenRadius };
   }
-  const open = /^(?:open|explain|read(?: instructions for)?) (?:giving )?opportunity (\d{1,2})$/.exec(text);
+  const donor = /^(?:(?:where|how) can (?:i|we|my organization|our organization) |(?:i|we|my organization|our organization) (?:wants?|would like) to )?(?:(?:give|donate|contribute) (food|groceries|goods|supplies|clothing|time)|((?:volunteer)))(?: (?:near|in) (.+?))?(?: within (5|10|25|50) miles)?$/.exec(text);
+  if(donor){
+    const type=donor[1]??donor[2];
+    if(!donor[3])return {goal:'navigate-public' as const,page:'give' as const};
+    const cityId=normalizeEdenCityId(donor[3]);
+    if(cityId)return {goal:'find-opportunities' as const,contributionType:(['food','groceries'].includes(type)?'food':['time','volunteer'].includes(type)?'volunteer':'goods') as ContributionType,cityId,radius:Number(donor[4]??10) as EdenRadius};
+  }
+  const open = /^(?:open|explain|read(?: instructions for)?) (?:giving )?(?:opportunity|pathway|result) (\d{1,2})$/.exec(text);
   if (open && context && Number(open[1]) >= 1 && Number(open[1]) <= context.ids.length) return { goal: 'inspect-opportunity' as const, ordinal: Number(open[1]) };
   return null;
 }
