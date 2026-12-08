@@ -1,5 +1,9 @@
 import { homepagePreview } from './homepage-preview.ts';
 
+// Reopen self-service only after qualifying the corresponding Supabase delivery hook.
+export const emailSelfServiceEnabled = false;
+export const emailAvailabilityNotice = 'New email registration and password recovery are temporarily unavailable. You can continue with Google or browse as a guest.';
+
 export const phoneEntryExplanation = 'Save resources for later.';
 export const entryExplanation = 'Save resources and discover ways to give.';
 
@@ -20,7 +24,8 @@ export function accountEntryPanel(callback = false) {
         <label hidden>Verification code<input type="text" name="verification" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" minlength="6" maxlength="10" required disabled></label>
         <div data-password-field><label for="entry-password">Password</label><div class="password-control"><input id="entry-password" name="password" type="password" autocomplete="current-password" required><button type="button" data-show-password aria-label="Show or hide password" aria-pressed="false">Show</button></div></div>
         <button class="search-button" type="submit">Sign in</button>
-        <div class="password-links"><button type="button" data-email-mode="recover">Forgot password?</button><button type="button" data-email-mode="register">Create account</button><button type="button" data-email-back>Back to sign-in</button></div>
+        ${emailSelfServiceEnabled ? '' : '<p data-email-availability>' + emailAvailabilityNotice + '</p>'}
+        <div class="password-links">${emailSelfServiceEnabled ? '<button type="button" data-email-mode="recover">Forgot password?</button><button type="button" data-email-mode="register">Create account</button>' : ''}<button type="button" data-email-back>Back to sign-in</button></div>
       </form>
       <p id="dialogSignInStatus" role="status">Checking your account…</p>
       <nav class="entry-policies" aria-label="Site policies"><a href="/terms">Terms</a><span aria-hidden="true">·</span><a href="/privacy">Privacy</a></nav>

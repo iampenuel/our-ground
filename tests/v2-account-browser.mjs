@@ -412,14 +412,15 @@ try {
   const desktopEmail=page.getByRole('button',{name:'Sign in with email'});
   await desktopEmail.click();
   await page.getByLabel('Email address',{exact:true}).filter({visible:true}).waitFor();
-  assert(await page.getByRole('button',{name:'Forgot password?'}).isVisible());
-  assert(await page.getByRole('button',{name:'Create account'}).isVisible());
+  assert.equal(await page.getByRole('button',{name:'Forgot password?'}).count(),0);
+  assert.equal(await page.getByRole('button',{name:'Create account'}).count(),0);
+  assert(await page.locator('[data-email-availability]').isVisible());
   await page.getByRole('button',{name:'Back to sign-in'}).click();
   assert(await desktopEmail.isVisible());
   assert(await page.getByRole('button',{name:'Continue with Google'}).isVisible());
   assert(await page.getByRole('link',{name:'Continue as guest'}).isVisible());
   await page.setViewportSize({width:390,height:844});
-  let passwordAttempts=0,emailChallenge='',updated=false;
+  let passwordAttempts=0, selfServiceAttempts=0;
   await page.route(provider+'/**',async route=>{
     const url=new URL(route.request().url());
     if(url.pathname==='/auth/v1/token'&&url.searchParams.get('grant_type')==='password'){
@@ -428,16 +429,8 @@ try {
       return route.fulfill({json:{user,access_token:issue(user,3600),refresh_token:'local-test-refresh',expires_in:3600,token_type:'bearer'}});
     }
     if(url.pathname==='/auth/v1/recover'||url.pathname==='/auth/v1/signup'){
-      const body=route.request().postDataJSON();assert.equal(url.searchParams.get('redirect_to'),origin+'/auth/callback');
-      assert.equal(body.code_challenge_method,'s256');emailChallenge=body.code_challenge;
-      return route.fulfill({json:url.pathname.endsWith('signup')?user:{}});
-    }
-    if(url.pathname==='/auth/v1/token'&&emailChallenge){
-      assert.equal(createHash('sha256').update(route.request().postDataJSON().code_verifier).digest('base64url'),emailChallenge);
-      return route.fulfill({json:{user,access_token:issue(user,3600),refresh_token:'local-test-refresh',expires_in:3600,token_type:'bearer'}});
-    }
-    if(url.pathname==='/auth/v1/user'&&route.request().method()==='PUT'){
-      updated=Boolean(route.request().postDataJSON().password);return route.fulfill({json:user});
+      selfServiceAttempts++;
+      return route.fulfill({status:403,json:{error_code:'email_requests_closed'}});
     }
     return route.fallback();
   });
@@ -459,22 +452,13 @@ try {
   assert.equal(await page.evaluate(()=>sessionStorage.getItem('ourground.account.intent')),null);
   await page.goto(origin+'/account');await page.locator('#savedResources').waitFor();
   await page.evaluate(()=>{localStorage.clear();sessionStorage.clear();});await page.reload();
-  await page.getByRole('button',{name:'Sign in with email'}).click();await phoneForm.getByRole('button',{name:'Create account'}).click();
-  await phoneForm.getByLabel('Email address').fill(user.email);await phoneForm.getByLabel('Password',{exact:true}).fill('Local fixture only 2');
-  await phoneForm.getByRole('button',{name:'Create account'}).click();await page.getByText(/Check your email for a confirmation code/).waitFor();
-  await phoneForm.getByRole('button',{name:'Back to sign-in'}).click();await page.getByRole('button',{name:'Sign in with email'}).click();
-  await phoneForm.getByRole('button',{name:'Forgot password?'}).click();await phoneForm.getByLabel('Email address').fill(user.email);
-  await phoneForm.getByRole('button',{name:'Send recovery email'}).click();await page.getByText(/If the address is eligible/).waitFor();
-  await page.route('**/auth/v1/verify',async route=>{
-    const {email,token,type}=route.request().postDataJSON();assert.equal(email,user.email);assert.equal(type,'recovery');
-    if(token!=='12345678')return route.fulfill({status:403,json:{code:'otp_expired',message:'Code rejected'}});
-    return route.fulfill({json:{user,access_token:issue(user,3600),refresh_token:'local-test-refresh',expires_in:3600,token_type:'bearer'}});
-  });
-  await phoneForm.getByLabel('Verification code').fill('00000000');await phoneForm.getByRole('button',{name:'Verify code'}).click();await page.getByText(/That code could not be verified/).waitFor();
-  await phoneForm.getByLabel('Verification code').fill('12345678');await phoneForm.getByRole('button',{name:'Verify code'}).click();await page.getByRole('heading',{name:'Choose a new password'}).waitFor();
-  await phoneForm.getByLabel('Password',{exact:true}).fill('Local fixture only 3');await phoneForm.getByRole('button',{name:'Save password'}).click();
-  await page.locator('#savedResources').waitFor();assert(updated);
-  console.log('PASS phone email: password sign-in, signup code entry, recovery code rejection and acceptance, replacement password and guest access.');
+  await page.getByRole('button',{name:'Sign in with email'}).click();assert(await phoneForm.locator('[data-email-availability]').isVisible());
+  assert.equal(await phoneForm.locator('[data-email-mode]').count(),0);
+  assert.equal(selfServiceAttempts,0);
+  await phoneForm.getByRole('button',{name:'Back to sign-in'}).click();
+  await page.getByRole('link',{name:'Continue as guest'}).click();
+  await page.waitForURL(origin+'/');
+  console.log('PASS presentation email: confirmed password sign-in, saved intent, temporary restriction, Google and guest access.');
   console.log('PASS V2: synthetic provider, real SDK/browser: exact PKCE challenge, callback scrub, request return, session refresh, pending request without listing access, admin denial, cross-tab account change, logout and replay denial.');
 } finally {
   await browser?.close();

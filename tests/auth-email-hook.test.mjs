@@ -55,3 +55,14 @@ test('HTTPS handoff uses the isolated sender, disables tracking and waits for pr
     await assert.rejects(mailKiteDelivery('fixture', async () => Response.json(body, {status}))(message));
   }
 });
+
+test('the presentation deployment verifies signatures and refuses every email without a transport', async () => {
+  for (const action of ['signup','recovery','magiclink','invite','email_change']) {
+    const hook = handler({project, verify: () => ({...event, email_data: {...event.email_data, email_action_type: action}})});
+    const result = await hook(request());
+    assert.equal(result.status, 403);
+    assert.equal((await result.json()).error.http_code, 403);
+  }
+  const unsigned = handler({project, verify: () => { throw Error(); }});
+  assert.equal((await unsigned(request())).status, 401);
+});

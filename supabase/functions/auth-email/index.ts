@@ -11,7 +11,7 @@ const projects = {
 } as const;
 
 type Message = { from: { name: string; address: string }; to: { address: string }; subject: string; text: string; html: string };
-type Dependencies = { project: string; verify: (raw: string, headers: Record<string, string>) => unknown; deliver: (message: Message) => Promise<void> };
+type Dependencies = { project: string; verify: (raw: string, headers: Record<string, string>) => unknown; deliver?: (message: Message) => Promise<void> };
 
 function response(status: number) {
   return Response.json(status === 200 ? {} : { error: { http_code: status, message: 'Account email could not be sent.' } }, { status, headers: { 'Cache-Control': 'no-store' } });
@@ -66,6 +66,14 @@ export function handler(deps: Dependencies) {
     try { raw = await boundedText(request); } catch { return response(413); }
     let event: unknown;
     try { event = deps.verify(raw, Object.fromEntries(request.headers)); } catch { return response(401); }
+    // A presentation hook has no delivery capability. Signed email requests stop here,
+    // before constructing a message. Password grants and Google OAuth do not invoke this hook.
+    if (!deps.deliver) {
+      console.info('Presentation auth email blocked before delivery');
+      return Response.json({error: {http_code: 403, message: 'Email registration and password recovery are temporarily unavailable.'}}, {
+        status: 403, headers: {'Cache-Control': 'no-store'},
+      });
+    }
     const message = accountMessage(event, deps.project);
     if (!message) return response(422);
     try { await deps.deliver(message); } catch { return response(503); }
@@ -112,11 +120,10 @@ if (typeof Deno !== 'undefined') {
   const { Webhook } = await import('npm:standardwebhooks@1.4.2');
   const project = Deno.env.get('SUPABASE_URL') ?? '';
   const signing = Deno.env.get('OURGROUND_MAIL_HOOK_SIGNING_SECRET') ?? '';
-  const credential = Deno.env.get('OURGROUND_MAILKITE_DOMAIN_KEY') ?? '';
-  if (!Object.hasOwn(projects, project) || !signing.startsWith('v1,whsec_') || !credential) throw Error('Account email is unavailable.');
+  if (!Object.hasOwn(projects, project) || !signing.startsWith('v1,whsec_')) throw Error('Account email is unavailable.');
   const webhook = new Webhook(signing.slice('v1,'.length));
   Deno.serve(handler({
     project, verify: (raw, headers) => webhook.verify(raw, headers),
-    deliver: mailKiteDelivery(credential),
+    // Supplying a transport requires a separately qualified release.
   }));
 }

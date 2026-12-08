@@ -1,3 +1,4 @@
+import { emailSelfServiceEnabled } from '../shared/account-entry.ts';
 import { validateAccountIntent, type AccountIntent } from '../shared/account-intent.ts';
 import { exactAuthOrigins, googleCallbackCode, googleOAuthOptions, loopbackUrl, validGoogleFlowId, validAuthConfiguration, withoutProviderCredentials } from '../shared/auth-security';
 import type { PendingGoogle } from '../shared/auth-security';
@@ -20,7 +21,7 @@ const emailLinkKey='ourground.email.pkce.pending';
 type EmailFlow = {kind:'register'|'recover'; flowId?:string};
 let emailFlow:EmailFlow|undefined;
 export async function beginEmailLink(kind:'register'|'recover',email:string,password:string) {
-  if(!isGoogleSignInConfigured()||emailFlow)throw Error('Email sign-in is unavailable.');
+  if(!emailSelfServiceEnabled||!isGoogleSignInConfigured()||emailFlow)throw Error('Email sign-in is unavailable.');
   const flow:EmailFlow={kind};
   emailFlow=flow;sessionStorage.removeItem(pendingGoogleKey);
   const callback=location.origin+'/auth/callback';

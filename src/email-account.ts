@@ -1,4 +1,5 @@
 import { authClient, isGoogleSignInConfigured, beginEmailLink, clearCompletedEmailRequest } from './backend-client';
+import { emailSelfServiceEnabled } from '../shared/account-entry.ts';
 import { phoneLayout } from './phone-layout';
 
 type Mode = 'signin' | 'register' | 'recover' | 'confirm-code' | 'recovery-code' | 'update';
@@ -106,7 +107,7 @@ export function emailAccountPanel(dialog: HTMLDialogElement, ready: boolean, sig
         : 'Check your email for a confirmation code. Enter it here.';
     } catch (error) {
       const messages: Partial<Record<Mode, string>> = {
-        signin: 'Sign-in failed. Check your email and password, or reset your password.',
+        signin: emailSelfServiceEnabled ? 'Sign-in failed. Check your email and password, or reset your password.' : 'Sign-in failed. Check your email and password.',
         update: 'Your password could not be updated. Try a different password or request a new code.',
         'confirm-code': 'That code could not be verified. Check the code or request another.',
         'recovery-code': 'That code could not be verified. Check the code or request another.',
