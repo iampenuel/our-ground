@@ -6,7 +6,7 @@ const project = 'https://hrmocmvdmshoghclxyjs.supabase.co';
 const site = 'https://ourground-staging-git-eden10-penuels-projects-aa802b06.vercel.app';
 const event = {
   user: {email:'tester@example.invalid',user_metadata:{display_name:'ignored'}},
-  email_data: {site_url:site, redirect_to:site+'/auth/callback', email_action_type:'signup', token:'12345678', token_hash:'fixture-hash'},
+  email_data: {site_url:project+'/auth/v1', redirect_to:site+'/auth/callback', email_action_type:'signup', token:'12345678', token_hash:'fixture-hash'},
 };
 const request = () => new Request('https://example.invalid', {method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(event)});
 
@@ -21,7 +21,7 @@ test('approved account events contain a code in text and HTML and no account URL
   }
 });
 test('the hook rejects unsupported events and mismatched environments before delivery', () => {
-  for (const change of [{email_action_type:'invite'},{redirect_to:'https://example.invalid/auth/callback'},{site_url:'https://ourground.vercel.app'},{token:'1234<script>'}]) {
+  for (const change of [{email_action_type:'invite'},{redirect_to:'https://example.invalid/auth/callback'}, {redirect_to:'https://ourground.vercel.app/auth/callback'},{token:'1234<script>'}]) {
     assert.equal(accountMessage({...event,email_data:{...event.email_data,...change}},project),undefined);
   }
   assert.equal(accountMessage(event,'https://amcqkonluwavilekgjww.supabase.co'),undefined);

@@ -26,9 +26,9 @@ export function accountMessage(event: unknown, project: string): Message | undef
   const config = projects[project as Environment];
   const { user, email_data } = record(event);
   const { email } = record(user);
-  const { email_action_type: action, token, redirect_to, site_url } = record(email_data);
+  const { email_action_type: action, token, redirect_to } = record(email_data);
   if (action !== 'signup' && action !== 'recovery') return;
-  if (site_url !== config.site && site_url !== config.site + '/') return;
+  // Auth supplies its external API host in site_url. Only the exact application callback is a return destination.
   if (redirect_to !== config.site + '/auth/callback') return;
   if (typeof email !== 'string' || email.length > 254 || !/^[^\s@<>,;:"\\]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(email)) return;
   if (typeof token !== 'string' || !/^\d{6,10}$/.test(token)) return;
