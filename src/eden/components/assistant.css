@@ -288,7 +288,9 @@
 }
 .eden-hosted .eden-call-summary { font-weight:600; }
 .eden-hosted .eden-live-strip [data-live-input] { margin:4px 0; font-size:.875rem; color:#504e49; }
-.eden-hosted .eden-call-wave { flex:none; margin:3px 0; fill:none; stroke:#69665f; stroke-width:1.6; stroke-linejoin:round; stroke-linecap:round; }
+.eden-hosted .eden-call-wave:not([hidden]) { display:flex; flex:none; align-items:center; justify-content:center; gap:3px; height:20px; margin:3px 0; }
+.eden-hosted .eden-call-wave span { width:3px; height:20px; border-radius:2px; background:#69665f; transform:scaleY(.15); }
+@media(prefers-reduced-motion:no-preference) { .eden-hosted .eden-call-wave span { transition:transform 95ms ease-out; } }
 .eden-hosted .eden-live-strip [data-live-actions]:not([hidden]) {
   display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); align-items:start;
   width:min(100%,280px); gap:8px; flex:none; margin:12px 0;
@@ -326,4 +328,4 @@
   .eden-hosted .compact-call:not([hidden]) { position:fixed; right:calc(96px + env(safe-area-inset-right,0px)); bottom:max(24px,env(safe-area-inset-bottom)); display:flex; gap:2px; align-items:center; padding:2px 6px; background:#f3f1eb; border:1px solid #bbb8ae; border-radius:14px; }
   .eden-hosted .compact-call button { min-height:44px; min-width:44px; border:0; color:#35332e; background:transparent; }
 }
-@media(prefers-reduced-motion:reduce) { .eden-hosted .eden-call-wave { display:none; } }
+@media(prefers-reduced-motion:reduce) { .eden-hosted .eden-call-wave:not([hidden]) { display:none; } }

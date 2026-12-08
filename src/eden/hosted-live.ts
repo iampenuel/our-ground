@@ -50,15 +50,35 @@ export function mountHostedLive(host:HTMLElement,o:Options){
   const indicator=el('[data-live-input]'),caption=el('[data-live-caption]');
   let sessionState:EdenLiveSnapshot|undefined,lastSentAt=-Infinity,lastSignalAt=-Infinity;
   function resetCaption(){caption.querySelector('span')!.textContent='';caption.hidden=true;}
-  const waveform=host.querySelector<SVGSVGElement>('[data-call-wave]')!;
-  const line=waveform.querySelector('polyline')!;
+  const waveform=el('[data-call-wave]');
+  const bars=[...waveform.querySelectorAll('span')];
+  const samples=bars.map(()=>0);
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-  const samples:number[]=Array(21).fill(0);
-  let lastSample=0;
-  function level(value:number){
-    if(waveform.hasAttribute('hidden')||reduced.matches||performance.now()-lastSample<45)return;
-    lastSample=performance.now();samples.shift();samples.push(Math.min(1,Math.max(0,Number.isFinite(value)?value:0)));
-    line.setAttribute('points',samples.map((amplitude,i)=>i*4+','+(10+(i%2?1:-1)*amplitude*9).toFixed(1)).join(' '));
+  let waveSource:'input'|'playback'|undefined;
+  let lastSample=0,bucketPeak=0,settleTimer:ReturnType<typeof setTimeout>|undefined;
+  function settleWave(){
+    clearTimeout(settleTimer);settleTimer=undefined;bucketPeak=0;lastSample=0;
+    samples.fill(0);
+    for(const bar of bars)if(bar.style.transform)bar.style.removeProperty('transform');
+  }
+  reduced.addEventListener('change',settleWave);
+  function level(source:typeof waveSource,value:number){
+    if(source!==waveSource||reduced.matches)return;
+    const amplitude=Number.isFinite(value)?Math.min(1,Math.max(0,value)):0;
+    bucketPeak=Math.max(bucketPeak,amplitude);
+    const now=performance.now();
+    if(now-lastSample<48)return;
+    lastSample=now;
+    // Each bar holds one successive measured peak. The last sample also expires
+    // if capture stalls or the player stops issuing level callbacks.
+    const peak=bucketPeak<.012?0:bucketPeak;bucketPeak=0;
+    if(!peak&&!samples.some(Boolean))return;
+    samples.shift();samples.push(peak);
+    for(let i=0;i<bars.length;i++){
+      const scale=(.15+.85*Math.sqrt(samples[i])).toFixed(3);
+      bars[i].style.transform='scaleY('+scale+')';
+    }
+    if(peak){clearTimeout(settleTimer);settleTimer=setTimeout(settleWave,180);}
   }
   function renderMic(){
     const s=sessionState;if(!s)return;
@@ -110,13 +130,14 @@ export function mountHostedLive(host:HTMLElement,o:Options){
     const active=!['idle','ended','error','permission-required'].includes(s.phase);
     host.dataset.livePhase=s.phase;actions.hidden=!active;call.hidden=active||!consent.hidden;
     if(!active&&['ended','error','permission-required'].includes(s.phase))host.dataset.surface='chat';
-    waveform.toggleAttribute('hidden',!active);
-    if(!active||!s.microphoneForwarding&&(s.diagnostic?.playbackStarts??0)<=(s.diagnostic?.playbackEnds??0)){samples.fill(0);line.setAttribute('points','0,10 80,10');}
+    waveform.hidden=!active;
+    const playing=active&&(s.diagnostic?.playbackStarts??0)>(s.diagnostic?.playbackEnds??0);
+    const source=playing?'playback':s.phase==='listening'&&s.microphoneForwarding&&!s.microphoneMuted?'input':undefined;
+    if(source!==waveSource){settleWave();waveSource=source;}
     el('[data-mute-label]').textContent=s.microphoneMuted?'Unmute':'Mute';mute.setAttribute('aria-pressed',String(s.microphoneMuted));
     el('[data-live-interrupt]').hidden=!['introducing','speaking','processing'].includes(s.phase);
     sessionState=s;renderMic();
     // Playback events reflect the PCM player's scheduled audible interval.
-    const playing=(s.diagnostic?.playbackStarts??0)>(s.diagnostic?.playbackEnds??0)&&active;
     if(playing&&!spoken)o.portrait.playbackStarted();
     if(!playing&&spoken)o.portrait.playbackEnded();
     spoken=playing;
@@ -197,9 +218,9 @@ export function mountHostedLive(host:HTMLElement,o:Options){
     },
     onState:update,onTranscript(){},
     onUnplayedCaption:text=>{caption.querySelector('span')!.textContent=text;caption.hidden=false;},
-    onInputLevel:value=>{if(value>.06)lastSignalAt=performance.now();if(!spoken)level(value);},
+    onInputLevel:value=>{if(value>.06)lastSignalAt=performance.now();level('input',value);},
     onInputSent:()=>{const now=performance.now(),resumed=now-lastSentAt>750;lastSentAt=now;if(resumed)renderMic();},
-    onAudioLevel:value=>{if(spoken){o.portrait.level(value);level(value);}}
+    onAudioLevel:value=>{if(spoken)o.portrait.level(value);level('playback',value);}
   });
   const closeConsent=()=>{consent.hidden=true;call.hidden=false;o.changed(false);};
   el('[data-live-cancel]').onclick=()=>{cancelPreflight();host.dataset.surface='chat';closeConsent();state.textContent='';call.focus();};
@@ -241,6 +262,6 @@ export function mountHostedLive(host:HTMLElement,o:Options){
       }
     },
     end(){cancelPreflight();resetCaption();closeConsent();if(!['idle','ended','error','permission-required'].includes(live.snapshot.phase))live.end();},
-    dispose(){cancelPreflight();resetCaption();clearInterval(interval);live.dispose();}
+    dispose(){cancelPreflight();resetCaption();clearInterval(interval);live.dispose();reduced.removeEventListener('change',settleWave);settleWave();}
   };
 }

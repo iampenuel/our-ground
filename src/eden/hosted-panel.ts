@@ -35,7 +35,7 @@ export function renderHostedPanel(panel: HTMLElement) {
       <div data-live-consent hidden><p>During a call, your microphone audio goes directly to Google. Google may use it for product improvement and human review. Avoid personal or medical information. Our Ground does not save call audio or transcripts.</p><button data-live-confirm type="button">Agree and start call</button> <button class="eden-text" data-live-cancel type="button">Cancel</button></div>
       <p class="eden-call-summary" role="status" data-live-state></p>
       <span hidden data-live-input aria-live="off"></span>
-      <svg class="eden-call-wave" data-call-wave hidden viewBox="0 0 80 20" width="80" height="20" aria-hidden="true"><polyline points="0,10 80,10"/></svg>
+      <div class="eden-call-wave" data-call-wave hidden aria-hidden="true">${'<span></span>'.repeat(9)}</div>
       <div data-live-actions hidden role="group" aria-label="Call controls">
         <button type="button" data-live-mute aria-label="Microphone mute / unmute" aria-pressed="false"><span class="call-disc"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5.5 10.5a6.5 6.5 0 0 0 13 0M12 17v4m-3 0h6"/><path class="mic-slash" d="m3 3 18 18"/></svg></span><span data-mute-label>Mute</span></button>
         <button type="button" data-call-chat><span class="call-disc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 11.4a8.6 8.6 0 0 1-8.7 8.4c-1.4 0-2.8-.3-4-.9l-4.4 1.2 1.2-4.3a8.1 8.1 0 0 1-1.4-4.4 8.7 8.7 0 0 1 17.3 0Z"/><path d="M8 11.4h8"/></svg></span><span>Back to chat</span></button>

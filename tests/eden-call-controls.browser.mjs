@@ -70,9 +70,9 @@ try {
       navigator.mediaDevices.getUserMedia=async()=>{
         const ctx=new AudioContext();await ctx.resume();
         const dest=ctx.createMediaStreamDestination();window.testTracks.push(...dest.stream.getTracks());
-        window.sendTestTone=()=>{
+        window.sendTestTone=(duration=.4,gainValue=.2)=>{
           const oscillator=ctx.createOscillator(),gain=ctx.createGain();
-          gain.gain.value=.2;oscillator.connect(gain);gain.connect(dest);oscillator.start();oscillator.stop(ctx.currentTime+.4);
+          gain.gain.value=gainValue;oscillator.connect(gain);gain.connect(dest);oscillator.start();oscillator.stop(ctx.currentTime+duration);
         };
         return dest.stream;
       };
@@ -100,18 +100,35 @@ try {
     assert(box.x>=0&&box.x+box.width<=viewport.width+1);
     if(viewport.width>767)assert(box.x>viewport.width/2);
     const wave=page.locator('[data-call-wave]');
-    await page.evaluate(()=>window.sendTestTone());
-    await page.waitForFunction(()=>document.querySelector('[data-call-wave] polyline').getAttribute('points').split(' ').some(p=>Math.abs(Number(p.split(',')[1])-10)>.1));
+    const heights=()=>[...document.querySelectorAll('[data-call-wave] span')].map(bar=>bar.getBoundingClientRect().height);
+    const quiet=()=>[...document.querySelectorAll('[data-call-wave] span')].every(bar=>Math.abs(bar.getBoundingClientRect().height-3)<.1);
+    const moving=()=>[...document.querySelectorAll('[data-call-wave] span')].some(bar=>bar.getBoundingClientRect().height>5);
+    assert.equal(await wave.locator('span').count(),9);
+    await page.waitForFunction(quiet);
+    // A measured microphone tone animates the bars; the same stream then supplies silence.
+    await page.evaluate(()=>window.sendTestTone(.65));
+    await page.waitForFunction(moving);
+    const micPeak=Math.max(...await page.evaluate(heights));
+    if(output)await page.screenshot({path:output+'/'+(viewport.width<768?'mobile':'desktop')+'.png'});
+    await page.waitForFunction(quiet);
     await page.emulateMedia({reducedMotion:'reduce'});assert(!await wave.isVisible());
     await page.emulateMedia({reducedMotion:'no-preference'});
-    if(output)await page.screenshot({path:output+'/'+(viewport.width<768?'mobile':'desktop')+'.png'});
     // Muting capture must leave an already scheduled assistant reply playing.
-    const replyPCM=Buffer.concat(Array(4).fill(tone)).toString('base64');
+    // Alternate audible PCM and digital silence inside a single assistant reply.
+    const silence=Buffer.alloc(tone.length);
+    const replyPCM=Buffer.concat([tone,tone,tone,silence,silence,tone,tone,tone]).toString('base64');
     wire.send(JSON.stringify({serverContent:{modelTurn:{parts:[{inlineData:{data:replyPCM,mimeType:'audio/pcm;rate=24000'}}]}}}));
     wire.send(JSON.stringify({serverContent:{generationComplete:true,turnComplete:true}}));
     await page.waitForFunction(()=>document.querySelector('[data-eden-state=speaking]'));
     await mute.click();assert.equal(await mute.getAttribute('aria-pressed'),'true');
-    assert(await page.locator('[data-eden-state=speaking]').count()>0);
+    await page.waitForFunction(moving);
+    const playbackPeak=Math.max(...await page.evaluate(heights));
+    await page.waitForFunction(quiet);
+    await page.waitForFunction(moving);
+    await page.waitForFunction(quiet);
+    await page.evaluate(()=>window.sendTestTone(.35));
+    await page.evaluate(()=>new Promise(resolve=>setTimeout(resolve,200)));
+    assert(await page.evaluate(quiet),'A muted microphone cannot move the bars');
     assert.equal(await mute.innerText(),'Unmute');
     await controls.getByRole('button',{name:'Back to chat'}).click();
     const back=page.getByRole('button',{name:/Return to call.*Mic muted/});
@@ -138,6 +155,9 @@ try {
     assert(await page.evaluate(()=>window.testTracks.length===1&&window.testTracks.every(t=>t.readyState==='ended')));
     assert.deepEqual({tokens,sockets,ended},{tokens:1,sockets:1,ended:1});
     assert.match(await page.locator('[data-live-state]').innerText(),/ended/i);
+    assert(!await wave.isVisible());
+    assert(await wave.locator('span').evaluateAll(bars=>bars.every(bar=>!bar.style.transform)));
+    console.log('Measured bars',JSON.stringify({width:viewport.width,micPeak,playbackPeak,restHeight:3,mutedInputStill:true,hiddenOnEnd:true}));
     console.log('PASS',viewport.width,'three aligned controls, real levels, mute, call continuity, action navigation and microphone release');
     const chatEnded=page.waitForResponse(r=>r.url().endsWith('/hosted/end'));
     await page.locator('[data-reset]').click();await chatEnded;
