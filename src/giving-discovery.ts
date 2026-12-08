@@ -16,7 +16,7 @@ type SearchResult = { items: Opportunity[]; total: number; page: number; inquiri
 /** Public facts only. Saved preferences are used locally after an explicit click. */
 export function mountGivingDiscovery(root: HTMLElement): () => void {
   let disposed = false, generation = 0, controller = new AbortController();
-  let personal = false, directory = false;
+  let personal = false, directory = false, reports = false;
   let unregisterGiving = () => {};
   const lifetime = new AbortController();
   const current = (n: number) => !disposed && n === generation;
@@ -33,6 +33,7 @@ export function mountGivingDiscovery(root: HTMLElement): () => void {
       ]);
       if (disposed) return;
       directory=status.directory===true;
+      reports=status.enabled;
       if (!status.enabled && !directory) {
         root.innerHTML = '<section class="giving-discovery"><h2 class="og-display">Community needs</h2><p>Our Ground is not accepting or publishing community needs at this time. Use the official giving options below.</p></section>';
         return;
@@ -159,10 +160,10 @@ export function mountGivingDiscovery(root: HTMLElement): () => void {
         ${item.contribution_url ? `<a class="og-button og-button--dark" href="${esc(item.contribution_url)}" rel="external noopener noreferrer">Continue to the organization's official site</a><p>You will leave Our Ground. Verify the destination and contribution details before proceeding.</p>` : ''}
         <a class="og-text-link" href="/resources/${esc(item.service_id)}">View the public listing and source</a>
         ${personal ? `<button class="og-button og-button--paper" type="button" data-save-kind="opportunity" data-save-id="${esc(item.id)}" data-save-destination="/give?opportunity=${esc(item.id)}">Save opportunity</button>` : ''}
-        <details><summary>Report an issue with this opportunity</summary><form data-report><label>Reason <select name="reason"><option value="outdated">Outdated need</option><option value="unsafe_link">Unsafe contribution link</option><option value="misleading">Misleading information</option><option value="other">Another issue</option></select></label>
-        <label>Public information to review <textarea name="description" maxlength="500" rows="3"></textarea></label><p>Please do not include private or sensitive information.</p><button class="og-button og-button--dark" type="submit">Send report</button><p role="status" data-report-status></p></form></details></section>`;
+        ${reports?`<details><summary>Report an issue with this opportunity</summary><form data-report><label>Reason <select name="reason"><option value="outdated">Outdated need</option><option value="unsafe_link">Unsafe contribution link</option><option value="misleading">Misleading information</option><option value="other">Another issue</option></select></label>
+        <label>Public information to review <textarea name="description" maxlength="500" rows="3"></textarea></label><p>Please do not include private or sensitive information.</p><button class="og-button og-button--dark" type="submit">Send report</button><p role="status" data-report-status></p></form></details>`:'<a class="og-text-link" href="mailto:ourground-support@googlegroups.com">Report a correction</a>'}</section>`;
       target.querySelector<HTMLElement>('h3')!.focus();
-      target.querySelector<HTMLFormElement>('form')!.addEventListener('submit', async event => {
+      target.querySelector<HTMLFormElement>('form')?.addEventListener('submit', async event => {
         event.preventDefault(); const form = event.currentTarget as HTMLFormElement;
         const button = form.querySelector<HTMLButtonElement>('button')!, message = form.querySelector('[data-report-status]')!;
         button.disabled = true;
