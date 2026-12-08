@@ -43,9 +43,9 @@ test('HTTPS handoff uses the isolated sender, disables tracking and waits for pr
     assert.equal(request.redirect, 'error');
     assert.equal(request.headers.Authorization, 'Bearer fixture');
     const body = JSON.parse(request.body);
-    assert.equal(body.from, message.from.address);
+    assert.equal(body.from, 'Our Ground <' + message.from.address + '>');
     assert.equal(body.to, event.user.email);
-    assert.equal(body.headers.From, 'Our Ground <' + message.from.address + '>');
+    assert.equal(body.headers, undefined);
     assert.equal(body.trackClicks, false);
     assert.equal(body.trackOpens, false);
     return Response.json({status:'sent', id:'msg_fixture'}, {status:202});

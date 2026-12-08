@@ -74,6 +74,12 @@ export function handler(deps: Dependencies) {
 }
 
 // A 202 acknowledges MailKite's handoff. Inbox receipt is checked independently.
+function relayFailure(status: number, category: string): never {
+  // These are internal categories. Never log provider text, message content, headers or addresses.
+  console.warn('Account email handoff failed', { status, category });
+  throw Error('Account email could not be sent.');
+}
+
 export function mailKiteDelivery(credential: string, send: typeof fetch = fetch) {
   return async (message: Message) => {
     const result = await send('https://api.mailkite.dev/v1/send', {
@@ -82,15 +88,22 @@ export function mailKiteDelivery(credential: string, send: typeof fetch = fetch)
       signal: AbortSignal.timeout(3500),
       headers: { Authorization: 'Bearer ' + credential, 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        from: message.from.address, to: message.to.address, subject: message.subject,
+        from: message.from.name + ' <' + message.from.address + '>', to: message.to.address, subject: message.subject,
         text: message.text, html: message.html, trackOpens: false, trackClicks: false,
-        headers: { From: message.from.name + ' <' + message.from.address + '>' },
       }),
-    });
-    if (result.status !== 202) throw Error('Account email was not accepted.');
+    }).catch((error: unknown) => relayFailure(0, error instanceof DOMException && error.name === 'TimeoutError' ? 'timeout' : 'connection'));
+    if (result.status !== 202) {
+      const failure = record(await result.json().catch(() => ({})));
+      const detail = typeof failure.error === 'string' ? failure.error : '';
+      const category = /domain|sender|from/i.test(detail) ? 'sender'
+        : /key|token|scope|permission/i.test(detail) ? 'credential'
+        : /quota|rate|limit/i.test(detail) ? 'limit'
+        : /header/i.test(detail) ? 'header' : 'provider';
+      relayFailure(result.status, category);
+    }
     const accepted = record(await result.json());
     if (accepted.status !== 'sent' || typeof accepted.id !== 'string' || !accepted.id.startsWith('msg_')) {
-      throw Error('Account email acceptance could not be verified.');
+      relayFailure(result.status, 'receipt');
     }
   };
 }
