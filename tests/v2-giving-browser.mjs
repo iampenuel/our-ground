@@ -14,13 +14,13 @@ try {
  const context=await browser.newContext({reducedMotion:'reduce'}),page=await context.newPage();
  const evidence=process.env.V2_BROWSER_EVIDENCE;
  const record={id:'11111111-1111-4111-8111-111111111111',service_id:'22222222-2222-4222-8222-222222222222',organization_id:'33333333-3333-4333-8333-333333333333',organization_name:'Synthetic browser fixture — not a real organization',city:'Harrisburg',state:'PA',contribution_type:'food',category:'nonperishable_food',title:'Synthetic reviewed food collection',description:'Isolated browser fixture. Never a genuine published need.',instructions:'Confirm the synthetic acceptance instructions before bringing supplies.',requirements:'Unopened packages only.',restrictions:'No expired items.',contribution_url:'https://community.org/give',reviewed_at:new Date().toISOString(),expires_at:new Date(Date.now()+86400000).toISOString(),match_reasons:['Matches the food category.','Within your selected 10-mile distance.'],distance_miles:2};
- let active=false,fail=false,reports=0,requests=[];
+ let directory=false,active=false,fail=false,reports=0,requests=[];
  await context.route(origin+'/api/v1/**',async route=>{
   const u=new URL(route.request().url()),path=u.pathname;
   requests.push(path);
   if(path.endsWith('/org/status'))return route.fulfill({json:{configured:false,features:{personal:true}}});
-  if(path.endsWith('/opportunities/status'))return route.fulfill({json:{enabled:true}});
-  if(path.endsWith('/opportunities')){
+  if(path.endsWith('/opportunities/status'))return route.fulfill({json:{enabled:!directory,directory}});
+  if(path.endsWith('/opportunities')||path.endsWith('/opportunities/directory')){
    if(fail)return route.fulfill({status:503,json:{error:{code:'UNAVAILABLE',message:'Community needs are temporarily unavailable.'}}});
    return route.fulfill({json:{items:active?[record]:[],total:active?1:0,page:Number(u.searchParams.get('page')||1)}});
   }
@@ -63,5 +63,10 @@ try {
  assert(!requests.some(p=>/eden\/(agent|live|speech)/.test(p)),'Manual giving makes no Gemini request');
  await page.goto(origin+'/about');assert.equal(await page.evaluate(async()=>(await import('/src/eden/giving-bridge.ts')).edenGivingContext()),undefined);
  assert.equal((await context.serviceWorkers()).length,0,'No offline worker caches protected content');
+ directory=true;active=true;fail=false;
+ await page.goto(origin+'/give');await page.getByLabel('City and state or ZIP code').fill('Harrisburg, PA');
+ await page.locator('select[name=type]').selectOption('food');await page.locator('#givingSubmit').click();
+ await page.getByRole('heading',{name:record.title}).waitFor();
+ assert.equal(await page.evaluate(async()=>(await import('/src/eden/giving-bridge.ts')).edenGivingContext()),undefined,'Private donor filters are shared only after an explicit Eden giving action');
  console.log('PASS V2 synthetic browser: guest empty/results/detail/report, responsive widths, manual privacy, actual Eden adapter search/open/withdrawal, navigation cleanup, no provider use or service worker.');
 } finally {await browser?.close();await server.close();}

@@ -2,7 +2,7 @@ import { performEdenVisibleAction } from './eden/visible-action';
 import { registerEdenGiving, setEdenGivingContext, edenGivingContext, type GivingAction } from './eden/giving-bridge';
 import { directoryContacts, officialDetail } from './giving-directory-view';
 import type {ResourceCard} from '../shared/contracts';
-import { edenCityQuery, normalizeEdenCityId } from '../shared/eden-assistant';
+import { edenCityQuery } from '../shared/eden-assistant';
 import './giving-discovery.css';
 import { apiRequest } from './api-client';
 import { isSignInConfigured, authClient, onAccountIdentityChange } from './backend-client';
@@ -124,10 +124,6 @@ export function mountGivingDiscovery(root: HTMLElement): () => void {
     try {
       const result = await apiRequest<SearchResult>((directory?'opportunities/directory?':'opportunities?') + query, { signal: signal ? AbortSignal.any([signal,controller.signal]) : controller.signal });
       if (!current(n) || signal?.aborted) return;
-      if(!action&&directory&&page===1&&!query.get('category')&&query.get('type')){
-        const city=normalizeEdenCityId(query.get('location'));
-        if(city)setEdenGivingContext({cityId:city,contributionType:query.get('type') as ContributionType,radius:Number(query.get('radius')) as 5|10|25|50,ids:result.items.map(r=>r.id)});
-      }
       if(action)setEdenGivingContext({cityId:action.city,contributionType:action.contributionType,radius:action.radius,ids:result.items.map(r=>r.id)});
       if(directory)statusText(result.total ? `${result.total} verified contribution ${result.total===1?'pathway':'pathways'}. Page ${page}.` : 'No verified contribution pathways match these filters. Try a wider area or contact a nearby organization.');
       else statusText(result.total ? `${result.total} current reviewed ${result.total === 1 ? 'opportunity' : 'opportunities'}. Page ${page}.` : 'No reviewed opportunities match these filters. Try a wider distance or another contribution type, or explore the official giving pathways below.');
