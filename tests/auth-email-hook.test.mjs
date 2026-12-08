@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { accountMessage, handler } from '../supabase/functions/auth-email/index.ts';
+import { accountMessage, handler, mailKiteDelivery } from '../supabase/functions/auth-email/index.ts';
 
 const project = 'https://hrmocmvdmshoghclxyjs.supabase.co';
 const site = 'https://ourground-staging-git-eden10-penuels-projects-aa802b06.vercel.app';
@@ -34,4 +34,24 @@ test('signature or transport errors return a redacted failure without a second d
   const unavailable=await handler({project,verify:()=>event,deliver})(request());
   assert.equal(unavailable.status,503);assert.equal(sends,1);
   for (const result of [rejected,unavailable]) assert(!/Private|tester|12345678/.test(await result.text()));
+});
+
+test('HTTPS handoff uses the isolated sender, disables tracking and waits for provider acceptance', async () => {
+  const message = accountMessage(event, project);
+  const accept = async (url, request) => {
+    assert.equal(url, 'https://api.mailkite.dev/v1/send');
+    assert.equal(request.redirect, 'error');
+    assert.equal(request.headers.Authorization, 'Bearer fixture');
+    const body = JSON.parse(request.body);
+    assert.equal(body.from, message.from.address);
+    assert.equal(body.to, event.user.email);
+    assert.equal(body.headers.From, 'Our Ground <' + message.from.address + '>');
+    assert.equal(body.trackClicks, false);
+    assert.equal(body.trackOpens, false);
+    return Response.json({status:'sent', id:'msg_fixture'}, {status:202});
+  };
+  await mailKiteDelivery('fixture', accept)(message);
+  for (const [status, body] of [[503, {}], [200, {}], [202, {status:'sent'}], [202, {id:'msg_fixture', status:'failed'}]]) {
+    await assert.rejects(mailKiteDelivery('fixture', async () => Response.json(body, {status}))(message));
+  }
 });

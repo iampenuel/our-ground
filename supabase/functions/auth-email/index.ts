@@ -73,24 +73,37 @@ export function handler(deps: Dependencies) {
   };
 }
 
+// A 202 acknowledges MailKite's handoff. Inbox receipt is checked independently.
+export function mailKiteDelivery(credential: string, send: typeof fetch = fetch) {
+  return async (message: Message) => {
+    const result = await send('https://api.mailkite.dev/v1/send', {
+      method: 'POST',
+      redirect: 'error',
+      signal: AbortSignal.timeout(3500),
+      headers: { Authorization: 'Bearer ' + credential, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        from: message.from.address, to: message.to.address, subject: message.subject,
+        text: message.text, html: message.html, trackOpens: false, trackClicks: false,
+        headers: { From: message.from.name + ' <' + message.from.address + '>' },
+      }),
+    });
+    if (result.status !== 202) throw Error('Account email was not accepted.');
+    const accepted = record(await result.json());
+    if (accepted.status !== 'sent' || typeof accepted.id !== 'string' || !accepted.id.startsWith('msg_')) {
+      throw Error('Account email acceptance could not be verified.');
+    }
+  };
+}
+
 if (typeof Deno !== 'undefined') {
   const { Webhook } = await import('npm:standardwebhooks@1.4.2');
-  const { default: nodemailer } = await import('npm:nodemailer@10.6.4');
   const project = Deno.env.get('SUPABASE_URL') ?? '';
   const signing = Deno.env.get('OURGROUND_MAIL_HOOK_SIGNING_SECRET') ?? '';
   const credential = Deno.env.get('OURGROUND_MAILKITE_DOMAIN_KEY') ?? '';
   if (!Object.hasOwn(projects, project) || !signing.startsWith('v1,whsec_') || !credential) throw Error('Account email is unavailable.');
   const webhook = new Webhook(signing.slice('v1,'.length));
-  const transport = nodemailer.createTransport({
-    host: 'smtp.mailkite.dev', port: 465, secure: true, tls: { minVersion: 'TLSv1.2', rejectUnauthorized: true },
-    auth: { user: 'mailkite', pass: credential }, logger: false, debug: false, disableFileAccess: true, disableUrlAccess: true,
-    connectionTimeout: 2500, greetingTimeout: 2500, socketTimeout: 4000,
-  });
   Deno.serve(handler({
     project, verify: (raw, headers) => webhook.verify(raw, headers),
-    deliver: async message => {
-      const sent = await transport.sendMail(message);
-      if (sent.rejected.length || sent.accepted.length !== 1) throw Error();
-    },
+    deliver: mailKiteDelivery(credential),
   }));
 }
