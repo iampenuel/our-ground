@@ -35,6 +35,9 @@ export async function beginEmailLink(kind:'register'|'recover',email:string,pass
     return false;
   }finally{emailFlow=undefined;}
 }
+export function clearCompletedEmailRequest() {
+  localStorage.removeItem(emailLinkKey);
+}
 const sessionStorageAdapter={
   getItem(key:string) { const value=window.localStorage.getItem(key);if(value===null)return null;const cleaned=withoutProviderCredentials(value);if(cleaned!==value)window.localStorage.setItem(key,cleaned);return cleaned; },
   setItem(key:string,value:string) { window.localStorage.setItem(key,withoutProviderCredentials(value));

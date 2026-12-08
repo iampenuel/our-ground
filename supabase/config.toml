@@ -1,0 +1,3 @@
+[functions.auth-email]
+# Auth calls this endpoint with a Standard Webhooks signature, not an end-user JWT.
+verify_jwt = false

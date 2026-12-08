@@ -17,6 +17,7 @@ export function accountEntryPanel(callback = false) {
       </div>
       <form class="password-entry" data-password-form hidden>
         <label>Email address<input type="email" name="email" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="254"></label>
+        <label hidden>Verification code<input type="text" name="verification" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" minlength="6" maxlength="10" required disabled></label>
         <div data-password-field><label for="entry-password">Password</label><div class="password-control"><input id="entry-password" name="password" type="password" autocomplete="current-password" required><button type="button" data-show-password aria-label="Show or hide password" aria-pressed="false">Show</button></div></div>
         <button class="search-button" type="submit">Sign in</button>
         <div class="password-links"><button type="button" data-email-mode="recover">Forgot password?</button><button type="button" data-email-mode="register">Create account</button><button type="button" data-email-back>Back to sign-in</button></div>

@@ -461,14 +461,20 @@ try {
   await page.evaluate(()=>{localStorage.clear();sessionStorage.clear();});await page.reload();
   await page.getByRole('button',{name:'Sign in with email'}).click();await phoneForm.getByRole('button',{name:'Create account'}).click();
   await phoneForm.getByLabel('Email address').fill(user.email);await phoneForm.getByLabel('Password',{exact:true}).fill('Local fixture only 2');
-  await phoneForm.getByRole('button',{name:'Create account'}).click();await page.getByText(/Check your email for a confirmation link/).waitFor();
+  await phoneForm.getByRole('button',{name:'Create account'}).click();await page.getByText(/Check your email for a confirmation code/).waitFor();
   await phoneForm.getByRole('button',{name:'Back to sign-in'}).click();await page.getByRole('button',{name:'Sign in with email'}).click();
   await phoneForm.getByRole('button',{name:'Forgot password?'}).click();await phoneForm.getByLabel('Email address').fill(user.email);
   await phoneForm.getByRole('button',{name:'Send recovery email'}).click();await page.getByText(/If the address is eligible/).waitFor();
-  await page.goto(origin+'/auth/callback?code=synthetic_email_recovery_code');await page.getByRole('heading',{name:'Choose a new password'}).waitFor();
+  await page.route('**/auth/v1/verify',async route=>{
+    const {email,token,type}=route.request().postDataJSON();assert.equal(email,user.email);assert.equal(type,'recovery');
+    if(token!=='12345678')return route.fulfill({status:403,json:{code:'otp_expired',message:'Code rejected'}});
+    return route.fulfill({json:{user,access_token:issue(user,3600),refresh_token:'local-test-refresh',expires_in:3600,token_type:'bearer'}});
+  });
+  await phoneForm.getByLabel('Verification code').fill('00000000');await phoneForm.getByRole('button',{name:'Verify code'}).click();await page.getByText(/That code could not be verified/).waitFor();
+  await phoneForm.getByLabel('Verification code').fill('12345678');await phoneForm.getByRole('button',{name:'Verify code'}).click();await page.getByRole('heading',{name:'Choose a new password'}).waitFor();
   await phoneForm.getByLabel('Password',{exact:true}).fill('Local fixture only 3');await phoneForm.getByRole('button',{name:'Save password'}).click();
   await page.locator('#savedResources').waitFor();assert(updated);
-  console.log('PASS phone email: password denial and success, registration, recovery, bound callback, replacement password and guest access.');
+  console.log('PASS phone email: password sign-in, signup code entry, recovery code rejection and acceptance, replacement password and guest access.');
   console.log('PASS V2: synthetic provider, real SDK/browser: exact PKCE challenge, callback scrub, request return, session refresh, pending request without listing access, admin denial, cross-tab account change, logout and replay denial.');
 } finally {
   await browser?.close();
