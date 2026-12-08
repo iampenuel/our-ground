@@ -30,6 +30,8 @@ Check the restricted correction queue, pending account closures, and monitored i
 
 Keep staging and production SMTP credentials scoped to separate sending domains. Use implicit TLS on port 465, retain the signup confirmation requirement, the project email limit and per-address cooldown, and leave MailKite open and click tracking switched off. Preserve `ses:no-track` on the single confirmation or recovery anchor. When the sender, templates or relay change, inspect the actual delivered message source without loading remote content. Check sender authentication, the direct Supabase verification link, the exact return origin, and that the open pixel and referral footer carry no authentication credentials or private application data. Keep only redacted results.
 
+On December 7, the production Auth log recorded HTTP 502 while fetching the confirmation template. Supabase sent its default template and the relay rewrote the account link. The operator restored the previous production transport. Check both normal delivery and the template-error path before promotion. The sender must preserve direct account links on both paths or stop the message before delivery. A later successful template fetch alone cannot close this incident. [Supabase fallback behavior](https://supabase.com/kb/troubleshooting/email-template-not-updating)
+
 The operator temporarily accepted provider-inserted message-open and non-authentication footer tracking with public disclosure. Keep the MailKite support request open until the upstream change is verified. Independent non-team delivery remains a follow-up. A submission event alone cannot establish inbox delivery. [Email template guidance](https://supabase.com/docs/guides/auth/auth-email-templates)
 
 ### Phase 1 database and deployment
