@@ -149,7 +149,7 @@ export function mountHostedLive(host:HTMLElement,o:Options){
       if(timedDeadline!==deadline){timedDeadline=deadline;monotonicDeadline=performance.now()+Math.max(0,deadline-Date.now());}
       const tick=()=>{
         const time=edenLiveCallTime(monotonicDeadline,performance.now());
-        clock.textContent=time.label;
+        clock.textContent=time.label+' remaining';
         if(expiryWarning.textContent!==time.warning)expiryWarning.textContent=time.warning;
         expiryWarning.hidden=!time.warning;
       };

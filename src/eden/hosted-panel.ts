@@ -41,7 +41,7 @@ export function renderHostedPanel(panel: HTMLElement) {
         <button type="button" data-call-chat><span class="call-disc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 11.4a8.6 8.6 0 0 1-8.7 8.4c-1.4 0-2.8-.3-4-.9l-4.4 1.2 1.2-4.3a8.1 8.1 0 0 1-1.4-4.4 8.7 8.7 0 0 1 17.3 0Z"/><path d="M8 11.4h8"/></svg></span><span>Back to chat</span></button>
         <button type="button" data-live-end><span class="call-disc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.7 12.4c1.8-4.7 16.8-4.7 18.6 0l-.2 3.3a1.2 1.2 0 0 1-1.5 1l-3.1-.8a1.2 1.2 0 0 1-.8-1.2v-1.8a12 12 0 0 0-7.4 0v1.8a1.2 1.2 0 0 1-.8 1.2l-3.1.8a1.2 1.2 0 0 1-1.5-1Z"/></svg></span><span>End call</span></button>
       </div>
-      <span data-live-clock aria-label="Time remaining"></span>
+      <span data-live-clock></span>
       <button data-live-interrupt type="button" hidden>Interrupt Eden</button><p hidden data-live-caption><strong>Caption · voice playback unavailable</strong> <span></span></p><details hidden data-live-details><summary>Call details</summary><small data-live-receipt></small></details></section>`:''}
     <p class="eden-state" role="status" aria-live="polite" aria-atomic="true" hidden></p>
     <form class="eden-composer"><label class="eden-sr-only" for="eden-command">Message Eden</label>
