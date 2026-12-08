@@ -35,13 +35,13 @@ test('Eden reconciles exact current result order and selection and sends no orga
   const search={type:'giving-search',city:'harrisburg-pa',contributionType:'food',radius:10};
   await service.prepare(search);
   const facts=await service.reconcile(search,undefined,giving);
-  assert(facts.some(f=>/1 active reviewed food/.test(f.text)));
+  assert(facts.some(f=>/1 food giving opportunities/.test(f.text)));
   const selected=await service.reconcile({type:'giving-open',index:1},giving,{...giving,selectedIndex:1});
   assert(selected.some(f=>/1.2 miles/.test(f.text)));
   assert(!JSON.stringify(selected).includes('SECRET_ORG_PROSE'));assert(!JSON.stringify(selected).includes('PRIVATE_ACTOR'));assert(!JSON.stringify(selected).includes('transfer money'));
   await assert.rejects(service.reconcile(search,undefined,{...giving,radius:50}));
   rows=[]; await assert.rejects(service.inspect(giving));
-  assert((await service.inspect({...criteria,ids:[]})).some(f=>/No matching needs/.test(f.text)));
+  assert((await service.inspect({...criteria,ids:[]})).some(f=>/No verified match/.test(f.text)));
   await assert.rejects(createEdenGiving({},async()=>({}),async()=>[]).prepare(search));
 });
 test('contribution URLs and expiry do not permit personal payment handles or unsafe destinations',()=>{
@@ -59,4 +59,26 @@ test('hosted giving filters accept exact Vercel routing metadata and reject conf
  assert.deepEqual(calls[0],[40.27,-76.88,10,'food',null,1]);
  for(const suffix of ['path=org/admin','path=opportunities&path=opportunities','unexpected=1'])assert.equal((await get('https://candidate.vercel.app/api/v1/opportunities?'+suffix)).status,422);
  assert.equal(calls.length,1);
+});
+
+test('personal release browses public pathways and distinguishes directory inquiries with publication closed',async()=>{
+ const origin='https://ourground.vercel.app';
+ const route='/opportunities/directory';
+ const resolve=async()=>({latitude:40.27,longitude:-76.88});
+ const site=(n,kind,organizationId)=>({id:n,data_kind:kind,organization:{id:organizationId},contact:{phone:'published number'}});
+ const deps={organizations:{features:{personal:true,opportunities:false},candidateOrigin:origin},directoryCity:resolve,
+  repo:{search:async input=>{assert.equal(input.allowDemo,false);return {items:[site('1','sourced_unverified','a'),site('2','fictional_demo','b'),site('3','imported_unverified','a')]};}}};
+ const run=(host=origin,method='GET')=>handleOpportunities(new Request(host+'/api/v1'+route+'?location=Harrisburg&type=goods',{method}),route,deps,
+  async(sql,args)=>{assert(sql.includes('public_giving_routes'));assert.deepEqual(args,[40.27,-76.88,10,'goods',null,0]);return [{result:{total:0,items:[]}}];});
+ const response=await run();assert.equal(response.status,200);const result=await response.json();
+ assert.equal(result.total,0);assert.deepEqual(result.inquiries.map(r=>r.id),['1']);
+ assert.equal((await run('https://other.vercel.app')).status,503);
+ assert.equal((await run(origin,'POST')).status,503);
+});
+test('contribution and assistance requests retain distinct destinations and city criteria',()=>{
+ for(const [ask,type] of [['Where can I donate food in Harrisburg?','food'],['Our organization wants to contribute supplies near State College, PA','goods'],['Volunteer in Philadelphia, PA','volunteer']]){
+  const result=reduceGivingRequest(ask);assert.equal(result?.goal,'find-opportunities');assert.equal(result.contributionType,type);
+ }
+ assert.equal(reduceGivingRequest('I need food in Harrisburg'),null);
+ assert.deepEqual(reduceGivingRequest('I want to donate food'),{goal:'navigate-public',page:'give'});
 });

@@ -1,6 +1,8 @@
 import { performEdenVisibleAction } from './eden/visible-action';
 import { registerEdenGiving, setEdenGivingContext, edenGivingContext, type GivingAction } from './eden/giving-bridge';
-import { edenCityQuery } from '../shared/eden-assistant';
+import { directoryContacts, officialDetail } from './giving-directory-view';
+import type {ResourceCard} from '../shared/contracts';
+import { edenCityQuery, normalizeEdenCityId } from '../shared/eden-assistant';
 import './giving-discovery.css';
 import { apiRequest } from './api-client';
 import { isSignInConfigured, authClient, onAccountIdentityChange } from './backend-client';
@@ -10,11 +12,11 @@ import { escapeHtml as esc } from './ui';
 
 const label = (value: string) => value.replaceAll('_', ' ');
 const date = (value: string) => new Date(value).toLocaleDateString(undefined, { dateStyle: 'medium' });
-type SearchResult = { items: Opportunity[]; total: number; page: number };
+type SearchResult = { items: Opportunity[]; total: number; page: number; inquiries?:ResourceCard[]; inquiryUnavailable?:boolean };
 /** Public facts only. Saved preferences are used locally after an explicit click. */
 export function mountGivingDiscovery(root: HTMLElement): () => void {
   let disposed = false, generation = 0, controller = new AbortController();
-  let personal = false;
+  let personal = false, directory = false;
   let unregisterGiving = () => {};
   const lifetime = new AbortController();
   const current = (n: number) => !disposed && n === generation;
@@ -26,25 +28,26 @@ export function mountGivingDiscovery(root: HTMLElement): () => void {
   async function start() {
     try {
       const [status, account] = await Promise.all([
-        apiRequest<{ enabled: boolean }>('opportunities/status', { signal: lifetime.signal }),
+        apiRequest<{ enabled: boolean; directory?:boolean }>('opportunities/status', { signal: lifetime.signal }),
         apiRequest<{ features?: { personal: boolean } }>('org/status', { signal: lifetime.signal }).catch(() => ({} as { features?: { personal: boolean } })),
       ]);
       if (disposed) return;
-      if (!status.enabled) {
+      directory=status.directory===true;
+      if (!status.enabled && !directory) {
         root.innerHTML = '<section class="giving-discovery"><h2 class="og-display">Community needs</h2><p>Our Ground is not accepting or publishing community needs at this time. Use the official giving options below.</p></section>';
         return;
       }
       personal = account.features?.personal === true;
-      root.innerHTML = `<section class="giving-discovery" aria-labelledby="community-needs"><h2 class="og-display" id="community-needs" tabindex="-1">Community needs, reviewed.</h2>
-        <p>Find a current need from an organization with reviewed access. Arrange your contribution directly with the organization. Our Ground does not process payments or guarantee acceptance.</p>
+      root.innerHTML = `<section class="giving-discovery" aria-labelledby="community-needs"><h2 class="og-display" id="community-needs" tabindex="-1">${directory?'Find organizations to support.':'Community needs, reviewed.'}</h2>
+        <p>${directory?'Search by city or ZIP to give food, supplies, or time. Individuals and groups can arrange a contribution directly.':'Find a current need from an organization with reviewed access. Arrange your contribution directly with the organization.'}</p>
         <form data-search class="giving-filters"><label>City and state or ZIP code <input name="location" maxlength="100" placeholder="Harrisburg, PA" autocomplete="off"></label>
-          <label>Contribution type <select name="type"><option value="">All types</option><option value="food">Food and groceries</option><option value="goods">Goods and supplies</option><option value="volunteer">Volunteer time</option><option value="financial">Financial support</option></select></label>
+          <label>Contribution type <select name="type"><option value="">All types</option><option value="food">Food and groceries</option><option value="goods">Goods and supplies</option><option value="volunteer">Volunteer time</option>${directory?'':'<option value="financial">Financial support</option>'}</select></label>
           <label>Item or activity <select name="category"><option value="">All categories</option></select></label>
           <label>Distance <select name="radius"><option value="5">5 miles</option><option value="10" selected>10 miles</option><option value="25">25 miles</option><option value="50">50 miles</option></select></label>
           <button class="og-button og-button--dark" type="submit" id="givingSubmit">Find opportunities</button>
         </form>
         ${personal ? '<button class="giving-preferences og-button og-button--paper" type="button" data-preferences>Use my saved giving preferences</button><p class="giving-note">Optional preferences stay within Our Ground. Check the filters before searching.</p>' : ''}
-        <p class="giving-note">Distances are straight-line estimates from the selected city or ZIP center. Results are ordered by distance, expiration date, then stable ID. Without a location, all active needs are ordered by expiration.</p>
+        <p class="giving-note">Distances are straight-line estimates from the selected city or ZIP center. Results are ordered by distance, expiration date, then stable ID. Leave the location blank to browse verified pathways.</p>
         <p class="giving-note">Try asking Eden: “Find food opportunities near Harrisburg.” Your filters also work without AI.</p><p data-status role="status" aria-live="polite"></p><div data-detail></div><div data-results></div><nav data-pages aria-label="Opportunity results pages"></nav></section>`;
       const form = root.querySelector<HTMLFormElement>('form[data-search]')!;
       const type = form.elements.namedItem('type') as HTMLSelectElement;
@@ -62,8 +65,9 @@ export function mountGivingDiscovery(root: HTMLElement): () => void {
           const data = await apiRequest<PersonalAccount>('org/personal', { signal: lifetime.signal }, true);
           if (disposed || identity !== (await authClient().auth.getSession()).data.session?.user.id) return;
           (form.elements.namedItem('location') as HTMLInputElement).value = data.preferences?.community ?? '';
-          type.value = data.preferences?.giving_types.length === 1 ? data.preferences.giving_types[0] : '';
-          categories(); statusText('Preferences added to the filters. Choose a contribution type and search when ready.');
+          const types=data.preferences?.giving_types.filter(t=>[...type.options].some(option=>option.value===t))??[];
+          type.value = types[0]??'';
+          categories(); statusText(types.length>1?'Your saved types are '+types.join(', ')+'. The first is selected. You can change it before searching.':'Preferences added to the filters. Search when ready.');
         } catch { if (!disposed) statusText('Your preferences could not be loaded. You can choose filters directly.'); }
       }, { signal: lifetime.signal });
       root.addEventListener('click', event => {
@@ -71,7 +75,11 @@ export function mountGivingDiscovery(root: HTMLElement): () => void {
         const page = target?.closest<HTMLButtonElement>('[data-page]');
         if (page) void search(Number(page.dataset.page));
         const open = target?.closest<HTMLButtonElement>('[data-opportunity]');
-        if (open) { setEdenGivingContext(); void detail(open.dataset.opportunity!); }
+        if (open) {
+          const view=edenGivingContext(),id=open.dataset.opportunity!,index=view?.ids.indexOf(id)??-1;
+          setEdenGivingContext(view&&index>=0?{...view,selectedIndex:index+1}:undefined);
+          void detail(id);
+        }
         if (target?.closest('[data-close-detail]')) {
           setEdenGivingContext();
           root.querySelector('[data-detail]')!.replaceChildren(); history.replaceState(null, '', '/give');
@@ -86,7 +94,7 @@ export function mountGivingDiscovery(root: HTMLElement): () => void {
           (form.elements.namedItem('location') as HTMLInputElement).value=edenCityQuery(action.city);
           type.value=action.contributionType; categories();
           (form.elements.namedItem('radius') as HTMLSelectElement).value=String(action.radius);
-          await performEdenVisibleAction('giving-submit','Find reviewed giving opportunities','press',signal,async currentSignal=>{await search(1,action,currentSignal);return {status:edenGivingContext()?'done':'unavailable'};});
+          await performEdenVisibleAction('giving-submit','Find giving opportunities','press',signal,async currentSignal=>{await search(1,action,currentSignal);return {status:edenGivingContext()?'done':'unavailable'};});
           const view=edenGivingContext();
           return view ? {status:'done',message:`${view.ids.length} reviewed opportunities shown.`,resultCount:view.ids.length} : {status:'unavailable',message:'The giving search could not be completed.'};
         }
@@ -113,14 +121,20 @@ export function mountGivingDiscovery(root: HTMLElement): () => void {
     new FormData(form).forEach((value, key) => { if (String(value).trim()) query.set(key, String(value).trim()); });
     query.set('page', String(page));
     try {
-      const result = await apiRequest<SearchResult>('opportunities?' + query, { signal: signal ? AbortSignal.any([signal,controller.signal]) : controller.signal });
+      const result = await apiRequest<SearchResult>((directory?'opportunities/directory?':'opportunities?') + query, { signal: signal ? AbortSignal.any([signal,controller.signal]) : controller.signal });
       if (!current(n) || signal?.aborted) return;
+      if(!action&&directory&&page===1&&!query.get('category')&&query.get('type')){
+        const city=normalizeEdenCityId(query.get('location'));
+        if(city)setEdenGivingContext({cityId:city,contributionType:query.get('type') as ContributionType,radius:Number(query.get('radius')) as 5|10|25|50,ids:result.items.map(r=>r.id)});
+      }
       if(action)setEdenGivingContext({cityId:action.city,contributionType:action.contributionType,radius:action.radius,ids:result.items.map(r=>r.id)});
-      statusText(result.total ? `${result.total} current reviewed ${result.total === 1 ? 'opportunity' : 'opportunities'}. Page ${page}.` : 'No reviewed opportunities match these filters. Try a wider distance or another contribution type, or explore the official giving pathways below.');
-      root.querySelector('[data-results]')!.innerHTML = result.items.map(item => `<article class="giving-result"><p class="og-eyebrow">${esc(label(item.contribution_type))} · ${esc(label(item.category))}</p>
+      if(directory)statusText(result.total ? `${result.total} verified contribution ${result.total===1?'pathway':'pathways'}. Page ${page}.` : 'No verified contribution pathways match these filters. Try a wider area or contact a nearby organization.');
+      else statusText(result.total ? `${result.total} current reviewed ${result.total === 1 ? 'opportunity' : 'opportunities'}. Page ${page}.` : 'No reviewed opportunities match these filters. Try a wider distance or another contribution type, or explore the official giving pathways below.');
+      root.querySelector('[data-results]')!.innerHTML = result.items.map(item => `<article class="giving-result"><p class="og-eyebrow">${esc(label(item.contribution_type))} · ${esc(label(item.category))}${item.kind==='official'?' · Official pathway':''}</p>
         <h3 class="og-display">${esc(item.title)}</h3><p>${esc(item.organization_name)} · ${esc(item.city)}, ${esc(item.state)}</p><p>${esc(item.description)}</p>
-        <ul class="giving-reasons">${item.match_reasons.map(reason => `<li>${esc(reason)}</li>`).join('')}</ul><p>Accepting contributions until ${esc(date(item.expires_at))}.</p>
+        <ul class="giving-reasons">${(item.match_reasons??[]).map(reason => `<li>${esc(reason)}</li>`).join('')}</ul>${item.kind==='official'?'<p>Instructions published by the organization.</p>':`<p>Accepting contributions until ${esc(date(item.expires_at))}.</p>`}
         <button class="og-button og-button--paper" type="button" data-opportunity="${esc(item.id)}">View contribution instructions</button></article>`).join('');
+      if(directory&&query.get('location')&&page===1)root.querySelector('[data-results]')!.insertAdjacentHTML('beforeend',directoryContacts(result.inquiries??[],personal,!!result.inquiryUnavailable));
       root.querySelector('[data-pages]')!.innerHTML = `${page > 1 ? `<button class="og-button og-button--paper" type="button" data-page="${page - 1}">Previous page</button>` : ''}${page * 20 < result.total ? `<button class="og-button og-button--paper" type="button" data-page="${page + 1}">Next page</button>` : ''}`;
     } catch (error) { if (current(n)) statusText(error instanceof Error ? error.message : 'Could not load community needs. Please try again.'); }
   }
@@ -129,9 +143,14 @@ export function mountGivingDiscovery(root: HTMLElement): () => void {
     const target = root.querySelector<HTMLElement>('[data-detail]')!;
     target.textContent = 'Loading current contribution instructions…';
     try {
-      const item = await apiRequest<Opportunity>('opportunities/' + encodeURIComponent(id), { signal: signal ? AbortSignal.any([signal,controller.signal]) : controller.signal });
+      const item = await apiRequest<Opportunity>((directory?'opportunities/directory/':'opportunities/') + encodeURIComponent(id), { signal: signal ? AbortSignal.any([signal,controller.signal]) : controller.signal });
       if (!current(n) || signal?.aborted) return;
       history.replaceState(null, '', '/give?opportunity=' + encodeURIComponent(id));
+      if(item.kind==='official') {
+        target.innerHTML=officialDetail(item,personal);
+        target.querySelector<HTMLElement>('h3')!.focus();
+        return;
+      }
       target.innerHTML = `<section class="giving-detail" aria-labelledby="opportunity-title"><button class="og-button og-button--paper" type="button" data-close-detail>Close opportunity</button>
         <h3 class="og-display" id="opportunity-title" tabindex="-1">${esc(item.title)}</h3><p>${esc(item.organization_name)} · ${esc(item.city)}, ${esc(item.state)}</p><p>${esc(item.description)}</p>
         <h4>How to contribute</h4><p>${esc(item.instructions)}</p><p><strong>Requirements:</strong> ${esc(item.requirements || 'No additional requirements listed. Confirm with the organization.')}</p>

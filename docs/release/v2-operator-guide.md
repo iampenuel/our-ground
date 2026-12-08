@@ -82,3 +82,9 @@ Notifications are generic in-app review notices, not emails or push messages. Tu
 ## Release and incident ownership
 
 Keep a small intake ledger outside public data with actual consent, reviewer assignment, review status and next expiry check. Do not manufacture participation numbers. Check upcoming expirations weekly; expiry itself is enforced on every current database query. Define who responds to reports and deletion requests before inviting participants. If review capacity is unavailable, disable claims and publishing independently while preserving guest resource discovery.
+
+### Public giving directory
+
+Visitors can search the same giving directory individually or on behalf of a group. A personal account can save an organization, a specific contribution pathway, and giving preferences. Public contact details on assistance listings support inquiries only.
+
+Migration 024 adds read-only views for published instructions and bookmark destinations. Standing pathways cite the organization’s own instructions. Recheck those sources by June 5, 2027 and withdraw or update stale pathways through a reviewed migration. The view automatically removes unchecked pathways after 180 days. Community needs continue to require scoped listing access and independent publication review. Request intake, organization management, and publishing remain closed on the presentation deployment. Send listing corrections and verification inquiries to ourground-support@googlegroups.com.

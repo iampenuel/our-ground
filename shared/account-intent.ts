@@ -18,7 +18,8 @@ export function validateAccountIntent(value: unknown): AccountIntent | null {
   const save = v.save as Record<string, unknown>;
   if (Object.keys(save).some(k => !['kind','id'].includes(k)) || !validSaveKind(save.kind) || typeof save.id !== 'string' || !uuid.test(save.id)) return null;
   if (save.kind === 'opportunity' && destination !== '/give?opportunity='+save.id) return null;
-  if (save.kind !== 'opportunity' && !destination.startsWith('/resources/')) return null;
+  if (save.kind === 'organization' && !destination.startsWith('/resources/') && !destination.startsWith('/give?opportunity=')) return null;
+  if (save.kind === 'resource' && !destination.startsWith('/resources/')) return null;
   if (save.kind === 'resource' && record !== save.id) return null;
   return { destination, save: { kind: save.kind, id: save.id } };
 }

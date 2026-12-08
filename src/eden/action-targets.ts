@@ -4,7 +4,7 @@ import type {EdenCategory} from '../../shared/eden-assistant.ts';
 /** These are application capabilities, never selectors supplied by a model. */
 export type EdenUiTarget = 'location'|'keyword'|'radius'|'submit'|'map-toggle'|'results'|'search'|'map'|'giving'|'organizations'|'close-details'|'page'|'menu'|'giving-submit'
   | {opportunityId:string}| {category:EdenCategory}|{resultKey:string;operation:'details'|'select'}|{page:EdenPublicDestination};
-const ids={'giving-submit':'givingSubmit',location:'locationInput',keyword:'keywordInput',radius:'radiusInput',submit:'supportSubmit','map-toggle':'showSupportMap',results:'listTitle',search:'locationForm',map:'mapTitle',giving:'ways-to-give',organizations:'organization-access','close-details':'closeLinkedResource',page:'main'} as const;
+const ids={'giving-submit':'givingSubmit',location:'locationInput',keyword:'keywordInput',radius:'radiusInput',submit:'supportSubmit','map-toggle':'showSupportMap',results:'listTitle',search:'locationForm',map:'mapTitle',giving:'giving-discovery',organizations:'organization-access','close-details':'closeLinkedResource',page:'main'} as const;
 export function edenTargetUsable(el:Element|null,discover=false):el is HTMLElement {
   return el instanceof HTMLElement && el.isConnected && !el.closest('[hidden]') && (!el.closest('[inert]')||(discover&&el.closest('[inert]')?.id==='app'&&document.body.classList.contains('eden-assistant-expanded'))) && !el.matches(':disabled,[aria-disabled="true"]') && el.getClientRects().length>0 && getComputedStyle(el).visibility!=='hidden' && !el.closest('details:not([open]) nav');
 }
