@@ -26,6 +26,12 @@ Check the restricted correction queue, pending account closures, and monitored i
 - **Listing corrections.** Record the public listing URL and an authoritative source in the restricted correction workflow. Verify the change against the source. Use the existing steward process to suppress a listing when required and record the reason. A public request grants no listing privileges.
 - **Security incidents.** Record the time, affected feature and minimum necessary evidence privately. Close the affected capability, revoke affected sessions or credentials as appropriate, and verify containment. Keep investigation holds in place until reviewed. Use the previous V1 deployment for a code regression. Review and document the outcome and communicate privately with affected requesters.
 
+### Transactional account email
+
+Keep staging and production SMTP credentials scoped to separate sending domains. Use implicit TLS on port 465, retain the signup confirmation requirement, the project email limit and per-address cooldown, and leave MailKite open and click tracking switched off. Preserve `ses:no-track` on the single confirmation or recovery anchor. When the sender, templates or relay change, inspect the actual delivered message source without loading remote content. Check sender authentication, the direct Supabase verification link, the exact return origin, and that the open pixel and referral footer carry no authentication credentials or private application data. Keep only redacted results.
+
+The operator temporarily accepted provider-inserted message-open and non-authentication footer tracking with public disclosure. Keep the MailKite support request open until the upstream change is verified. Independent non-team delivery remains a follow-up. A submission event alone cannot establish inbox delivery. [Email template guidance](https://supabase.com/docs/guides/auth/auth-email-templates)
+
 ### Phase 1 database and deployment
 
 Use `V2_RELEASE_MODE=personal_only` with personal accounts enabled, all four organizational feature flags false, and the exact canonical production origin (or the established protected staging origin on its separate project). Apply [the restricted database profile](../../ops/phase1/restrict.sql) transactionally with migrations 021–023. The legacy dispatcher retains only session check and revocation for V1 rollback compatibility. Broader organization and opportunity functions have no runtime execute grant. A future pilot requires separately reviewed permissions, personnel, and qualification.
