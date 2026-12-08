@@ -144,3 +144,14 @@
 @media (prefers-reduced-motion: reduce) {
   .account-auth-form button:active, .account-claim-form button:active, .admin-decision-form button:active, .staff-form button:active { transform: none; }
 }
+
+.personal-saved{list-style:none;padding:0}.personal-saved li{display:flex;align-items:center;justify-content:space-between;gap:1rem;border-bottom:1px solid var(--og-line);padding:1rem 0}.personal-saved a{color:var(--og-green);text-underline-offset:.2em}#personalPreferences{max-width:44rem}#personalPreferences fieldset{border:0;padding:0;margin:0}#personalPreferences legend{font-weight:600;margin-bottom:.5rem}#personalPreferences .interest-row{display:flex;gap:.75rem;margin:.75rem 0}#personalPreferences .interest-row small{display:block}#personalPreferences input[type=checkbox]{width:1.2rem;height:1.2rem;flex:0 0 auto}#personalPreferences fieldset>label{min-height:44px}#personalWorkspace button{min-height:44px}@media(max-width:500px){.personal-saved li{align-items:start;flex-direction:column}}
+
+@media (max-width: 767px), (orientation: landscape) and (max-height: 500px) and (max-width: 932px) and (pointer: coarse) {
+  .account-main { padding-block:32px; }
+  .account-main h1 { font-size:clamp(2rem,9vw,2.375rem); }
+  #personalWorkspace .account-records { margin-top:24px; padding-top:20px; }
+  #personalWorkspace .personal-saved li { align-items:start; flex-wrap:wrap; gap:8px 16px; }
+  #personalWorkspace .personal-saved a { min-height:44px; display:inline-flex; align-items:center; overflow-wrap:anywhere; }
+  .account-main :is(.search-button,.secondary-button), .og-focused-dialog .dialog-actions button { border-radius:var(--phone-radius); min-height:var(--phone-control); }
+}

@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import { DemoRepository } from '../backend/demo.ts';
 import { createEdenService } from '../backend/eden-api.ts';
-import { createEdenAgent, EDEN_AGENT_ACTION_TOOL, EDEN_AGENT_REPLY_TOOL, EDEN_AGENT_CLARIFICATION_TOOL, validateEdenGroundedReply, validateEdenAgentComposition, completeRequiredEdenComposition } from '../backend/eden-agent.ts';
+import { createEdenAgent, edenAgentActionSchema, EDEN_AGENT_ACTION_TOOL, EDEN_AGENT_REPLY_TOOL, EDEN_AGENT_CLARIFICATION_TOOL, validateEdenGroundedReply, validateEdenAgentComposition, completeRequiredEdenComposition } from '../backend/eden-agent.ts';
 import { createEdenLimits } from '../backend/eden-limits.ts';
 import { EDEN_NOTICE_VERSION } from '../shared/eden-assistant.ts';
 import { EDEN_AGENT_RESOURCE_IDS, EDEN_AGENT_CLARIFICATION_QUESTIONS, interpretEdenAgentRequest, validateEdenAgentRequest, validateAgentPlanResponse, validateAgentReplyResponse } from '../shared/eden-agent.ts';
@@ -493,4 +493,13 @@ test('a missing mandatory fact is completed from verified sources without accept
  const result=completeRequiredEdenComposition(input,facts,requirements);
  assert.equal(result.ok,true);assert.deepEqual(result.sources,facts);assert.equal(result.reply,facts.map(f=>f.text).join(' '));
  for(const invalid of [{segments:[{kind:'fact',id:'invented'}]},{reply:'Trust private-provider-canary'}, {segments:[{kind:'fact',id:'outcome',text:'made up'}]}])assert.equal(completeRequiredEdenComposition(invalid,facts,requirements).ok,false);
+});
+
+
+test('typed giving tools expose only the requested closed action variant and reject resource-category leakage',()=>{
+ const search=edenAgentActionSchema('find-opportunities'),action={type:'giving-search',contributionType:'food',city:'harrisburg-pa',radius:10};
+ assert(schemaAccepts(search,action));
+ for(const extra of [{category:'food'},{index:1},{email:'private@example.invalid'},{instructions:'untrusted text'}])assert.equal(schemaAccepts(search,{...action,...extra}),false);
+ assert.equal(schemaAccepts(search,{type:'search',category:'food',city:'harrisburg-pa',radius:10}),false);
+ const open=edenAgentActionSchema('inspect-opportunity');assert(schemaAccepts(open,{type:'giving-open',index:1}));assert.equal(schemaAccepts(open,{type:'giving-open',index:1,city:'harrisburg-pa'}),false);
 });

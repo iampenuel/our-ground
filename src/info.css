@@ -37,3 +37,15 @@
   .about-prototype { padding: 1.25rem; }
   .not-found h1 { font-size: clamp(2.5rem, 11vw, 3.5rem); }
 }
+
+@media (max-width: 767px), (orientation: landscape) and (max-height: 500px) and (max-width: 932px) and (pointer: coarse) {
+  .about-main,.not-found { padding-block:32px; }
+  .about-main .about-hero { gap:16px; padding-block:0 24px; }
+  .about-main .about-hero h1,.not-found h1 { margin:8px 0 16px; font-size:clamp(2rem,9vw,2.375rem); }
+  .about-main .about-hero-copy { gap:16px; }
+  .about-main .about-hero-copy p { font-size:1rem; line-height:1.5; }
+  .about-main :is(.about-purpose,.about-prototype,.about-steps) { padding-block:24px; gap:16px; }
+  .about-main :is(.about-purpose,.about-prototype) p { overflow-wrap:anywhere; }
+  .about-main .og-editorial-photo { border-radius:var(--phone-radius); overflow:hidden; }
+  .not-found .recovery-actions { display:grid; gap:8px; }
+}

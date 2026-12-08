@@ -1,5 +1,10 @@
 # Our Ground
 
+## V2 protected candidate
+
+V2 adds optional personal accounts, scoped organization needs, independent opportunity review, guest giving discovery, bounded Eden actions and an online-first Home Screen manifest. The integrated candidate is qualified for protected owner review. It includes additive migrations 021–023 and real staging OAuth/text/Live evidence; physical iPhone acceptance and human pilot operations remain gates. Production remains on V1 until the final owner release decision. See [V2 architecture](docs/architecture/v2-implementation.md), [qualification and rollback](docs/release/v2-qualification.md), and [pilot operator guide](docs/release/v2-operator-guide.md) for current behavior and verified limits. Historical sections below describe the existing foundations and earlier releases.
+
+
 A student-built resource directory that helps people find food, healthcare, and community support, with **Eden**, a page-aware Gemini assistant.
 
 [Visit Our Ground](https://ourground.vercel.app) · [Architecture](docs/ARCHITECTURE.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)

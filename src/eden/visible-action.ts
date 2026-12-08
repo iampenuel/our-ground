@@ -15,6 +15,7 @@ export async function performEdenVisibleAction<T>(target:EdenUiTarget,label:stri
   if(typeof document==='undefined'||!document.body)return operate(signal);
   const operationId=crypto.randomUUID();
   const emit=(phase:string,node?:HTMLElement)=>{const rect=node?.getBoundingClientRect();document.dispatchEvent(new CustomEvent('eden:visible-action',{detail:{operationId,correlationId:activeEdenTurnCorrelationId(),phase,target:structuredClone(target),...(rect?{rect:{x:rect.x,y:rect.y,width:rect.width,height:rect.height}}:{})}}));};
+  document.dispatchEvent(new Event('eden:before-page-action'));
   const element=resolveEdenUiTarget(target);if(!element)throw Error('That interface control is unavailable. Please use the current page.');
   const interrupt=new AbortController(),combined=AbortSignal.any([signal,interrupt.signal]);
   const previous=activeVisual;activeVisual=interrupt;
@@ -38,7 +39,20 @@ export async function performEdenVisibleAction<T>(target:EdenUiTarget,label:stri
       });
     };
     if(view&&kind!=='scroll'){
-      const before=element.getBoundingClientRect();
+      let before=element.getBoundingClientRect();
+      if(element.closest('#app[data-eden-scrollport]')) {
+        // Native scrolling and the reserved dock space can settle on different frames.
+        // Acquire a stationary target before beginning the existing movement guard.
+        let steady=0;
+        for(let sample=0; sample<15 && steady<2; sample++) {
+          await new Promise<void>(resolve=>setTimeout(resolve,16));
+          combined.throwIfAborted();
+          const next=element.getBoundingClientRect();
+          steady=Math.abs(next.x-before.x)+Math.abs(next.y-before.y)<.25 ? steady+1 : 0;
+          before=next;
+        }
+        if(steady<2 || resolveEdenUiTarget(target)!==element) throw Error('The interface moved. Please try again.');
+      }
       try{await move(view,element,kind);}catch(error){combined.throwIfAborted();view.hide();view=undefined;}
       combined.throwIfAborted();
       const after=element.getBoundingClientRect();

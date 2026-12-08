@@ -119,6 +119,8 @@ export type EdenLocalOnlyAction =
   | { type: 'navigate-public'; page:EdenPublicDestination }
   | { type: 'read-hours'; index:number };
 export type EdenAction =
+  | { type: 'giving-search'; contributionType: 'food' | 'goods' | 'volunteer' | 'financial'; city: EdenCityId; radius: EdenRadius }
+  | { type: 'giving-open'; index: number }
   | { type: 'search'; category: EdenCategory; city?: EdenCityId; radius?: EdenRadius }
   | { type: 'radius'; radius: EdenRadius }
   | { type: 'refine'; category: EdenCategory }
@@ -129,7 +131,7 @@ export type EdenAction =
 /** Provider actions have no city, resident input or arbitrary descriptive field. */
 export type EdenProviderAction =
   | { type: 'search'; category: EdenCategory; radius?: EdenRadius }
-  | Exclude<EdenAction, { type: 'search' } | EdenLocalOnlyAction>;
+  | Exclude<EdenAction, { type: 'search' | 'giving-search' | 'giving-open' } | EdenLocalOnlyAction>;
 
 export type EdenPageContext = {
   page: EdenPublicPage;
@@ -170,6 +172,8 @@ export function validateEdenAction(value: unknown): EdenAction | null {
   const action = dataObject(value);
   if (!action || typeof action.type !== 'string') return null;
   switch (action.type) {
+    case 'giving-search':
+      return only(action,['type','contributionType','city','radius']) && ['food','goods','volunteer','financial'].includes(String(action.contributionType)) && isCity(action.city) && isRadius(action.radius) ? {type:'giving-search', contributionType:action.contributionType as 'food'|'goods'|'volunteer'|'financial',city:normalizeEdenCityId(action.city)!,radius:action.radius} : null;
     case 'search': {
       if (!only(action, ['type', 'category', 'city', 'radius']) || !isCategory(action.category)
         || (owns(action, 'city') && !isCity(action.city)) || (owns(action, 'radius') && !isRadius(action.radius))) return null;
@@ -179,7 +183,7 @@ export function validateEdenAction(value: unknown): EdenAction | null {
       return only(action, ['type', 'radius']) && isRadius(action.radius) ? { type: 'radius', radius: action.radius } : null;
     case 'refine':
       return only(action, ['type', 'category']) && isCategory(action.category) ? { type: 'refine', category: action.category } : null;
-    case 'details': case 'select': case 'read-hours':
+    case 'giving-open': case 'details': case 'select': case 'read-hours':
       return only(action, ['type', 'index']) && typeof action.index === 'number' && Number.isInteger(action.index) && action.index >= 1 && action.index <= 20
         ? { type: action.type, index: action.index } : null;
     case 'help':
@@ -195,7 +199,7 @@ export function validateEdenProviderAction(value: unknown): EdenProviderAction |
   const action = dataObject(value);
   // Reject, rather than strip, a city or other extra visitor-supplied field at the
   // server's incoming provider boundary. City removal happens locally, explicitly.
-  if (!action || owns(action, 'city')) return null;
+  if (!action || owns(action, 'city') || String(action.type).startsWith('giving-')) return null;
   const safe = validateEdenAction(action);
   if (!safe || ['navigate-support','read-results','clear-filters','read-page','read-hours','navigate-public','show-map'].includes(safe.type)) return null;
   return safe as EdenProviderAction;
@@ -207,7 +211,7 @@ export function validateEdenProviderAction(value: unknown): EdenProviderAction |
  */
 export function providerEdenAction(action: EdenAction): EdenProviderAction {
   const safe = validateEdenAction(action);
-  if (!safe || safe.type === 'navigate-support' || safe.type === 'read-results' || safe.type === 'clear-filters'||safe.type==='read-page'||safe.type==='read-hours'||safe.type==='navigate-public'||safe.type==='show-map') throw new Error('Invalid EDEN action.');
+  if (!safe || (safe.type==='giving-search'||safe.type==='giving-open') || safe.type === 'navigate-support' || safe.type === 'read-results' || safe.type === 'clear-filters'||safe.type==='read-page'||safe.type==='read-hours'||safe.type==='navigate-public'||safe.type==='show-map') throw new Error('Invalid EDEN action.');
   if (safe.type !== 'search') return safe;
   return { type: 'search', category: safe.category, ...(safe.radius !== undefined ? { radius: safe.radius } : {}) };
 }

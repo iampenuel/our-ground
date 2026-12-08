@@ -1,17 +1,22 @@
+import { isSignInConfigured, onSessionChange } from './backend-client';
+import { initializeSaveActions } from './personal-saves';
+let signedIn=false;
+const accountLabel=()=>signedIn?'My account':'Sign in';
 import './navigation.css';
+import { installationGuide } from './web-app';
 
 const destinations = [
   { id: 'support', href: '/support', label: 'Find Support' },
   { id: 'give', href: '/give', label: 'Give Support' },
   { id: 'organizations', href: '/organizations', label: 'For Organizations' },
   { id: 'about', href: '/about', label: 'About' },
-  { id: 'account', href: '/account', label: 'Organization account' },
+  { id: 'account', href: '/account', label: 'Sign in' },
 ];
 
 export const brand = '<a class="og-brand" href="/" aria-label="Our Ground home">Our Ground</a>';
 
 export function header(active = ''): string {
-  const links = destinations.map(({ id, href, label }) => `<a href="${href}"${active === id ? ' aria-current="page"' : ''}>${label}</a>`).join('');
+  const links = destinations.map(({ id, href, label }) => `<a href="${href}"${active === id ? ' aria-current="page"' : ''}>${id==='account'?accountLabel():label}</a>`).join('');
   return `<a class="og-skip-link" href="#main">Skip to content</a>
     <header class="og-site-header"><div class="og-container og-header-inner">${brand}
       <nav class="og-desktop-nav" aria-label="Main navigation">${links}</nav>
@@ -20,11 +25,15 @@ export function header(active = ''): string {
 }
 
 export function footer(): string {
-  return `<footer class="og-footer"><div class="og-container og-footer-inner">${brand}<p>One community. Many ways to help.</p><nav aria-label="Footer navigation"><a href="/support">Find Support</a><a href="/give">Give Support</a><a href="/organizations">For Organizations</a><a href="/about">About</a><a href="/account">Organization account</a><a href="/about#ai-and-imagery">AI &amp; imagery</a><a href="/privacy">Privacy</a></nav></div></footer>`;
+  return `<footer class="og-footer"><div class="og-container og-footer-inner">${brand}<p>One community. Many ways to help.</p><nav aria-label="Footer navigation"><a href="/support">Find Support</a><a href="/give">Give Support</a><a href="/organizations">For Organizations</a><a href="/about">About</a><a href="/account">${accountLabel()}</a><a href="/about#ai-and-imagery">AI &amp; imagery</a><a href="/privacy">Privacy</a></nav></div><div class="og-container">${installationGuide}</div></footer>`;
 }
 
 /** Native disclosure supplies keyboard behavior without an animation dependency. */
 export function initializeSiteNavigation(): void {
+  initializeSaveActions();
+  const update=()=>document.querySelectorAll<HTMLAnchorElement>('a[href="/account"]').forEach(a=>a.textContent=accountLabel());
+  if(isSignInConfigured())onSessionChange((_event,session)=>{signedIn=!!session;update();});
+  new MutationObserver(update).observe(document.querySelector('#app')??document.body,{childList:true});
   const closeMenus = (restoreFocus = false) => {
     document.querySelectorAll<HTMLDetailsElement>('.og-mobile-menu[open]').forEach((menu) => {
       menu.open = false;

@@ -72,3 +72,9 @@ input, select, textarea { color-scheme: light; }
 
 .eden-page-target { scroll-margin-top: calc(var(--og-header-height, 5rem) + 1rem); }
 .eden-page-target:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+
+@media (max-width: 767px), (orientation: landscape) and (max-height: 500px) and (max-width: 932px) and (pointer: coarse) {
+  .page-shell :is(.search-button,.get-started) { border-color:var(--og-ink); background:var(--og-ink); }
+  .page-shell :is(.search-button,.get-started):hover { border-color:var(--phone-night); background:var(--phone-night); }
+  .page-shell .secondary-button:hover { background:var(--og-surface-soft); }
+}

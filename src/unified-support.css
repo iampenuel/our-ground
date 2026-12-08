@@ -186,3 +186,47 @@
 
 .location-selected-quality summary { cursor: pointer; color: var(--forest, #254839); font-weight: 600; padding-block: .35rem; }
 .location-selected-quality .location-quality-body { padding-block: .25rem; }
+
+.phone-place { display:none; }
+@media (max-width: 767px), (orientation: landscape) and (max-height: 500px) and (max-width: 932px) and (pointer: coarse) {
+  .support-hero .page-intro h1 { font-size:clamp(2.1rem,9vw,2.8rem); }
+  .support-hero .page-intro h1 br { display:none; }
+  .support-hero .support-hero-inner { padding-block:1.35rem; }
+  .unified-content .discovery-card { border-radius:16px; overflow-wrap:anywhere; }
+  .unified-support .unified-map { height:clamp(24rem,76dvh,45rem); border-radius:18px; overflow:hidden; isolation:isolate; }
+  .unified-map #supportMap { grid-column:1; grid-row:2; }
+  .unified-map #locationMapTools { grid-column:1; grid-row:3; }
+  .unified-map .support-region-heading { min-height:44px; padding:.25rem .9rem; }
+  .unified-map .geo-map-pin { background:#252b28; color:white; border:2px solid white; }
+  .unified-map .geo-map-pin[data-selected=true] { background:white; color:#17241c; border:3px solid #17241c; box-shadow:0 0 0 3px #ffffffcf; }
+  .unified-map .geo-map-pin::after { position:absolute; content:''; inset:50% auto auto 50%; transform:translate(-50%,-50%); width:44px; height:44px; }
+  .phone-place:not([hidden]) { grid-area:2/1; align-self:end; display:block; position:relative; z-index:2; margin:0 .65rem max(2rem,calc(var(--place-credit-height,2rem) + .55rem)); max-height:60%; overflow:auto; overscroll-behavior:contain; padding:.75rem 1rem .4rem; background:#fffefa; color:#252b28; border:1px solid #d4d5cd; border-radius:18px; box-shadow:0 3px 15px #15251d15; overflow-wrap:anywhere; }
+  .place-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:.5rem; }
+  .place-heading h3 { font:400 1.35rem/1.15 var(--og-serif); margin:.2rem 0; }
+  .phone-place p { margin:.25rem 0; font-size:.95rem; line-height:1.4; }
+  .phone-place button { min-height:44px; min-width:44px; color:inherit; background:transparent; border:0; font:600 .875rem var(--og-sans); cursor:pointer; }
+  .phone-place [data-place-close] { font-size:1.4rem; }
+  .phone-place [data-place-expand],.phone-place [data-place-list] { padding-inline:0; text-decoration:underline; text-underline-offset:3px; }
+}
+
+@media (max-width: 767px), (orientation: landscape) and (max-height: 500px) and (max-width: 932px) and (pointer: coarse) {
+  .support-hero .page-intro .page-eyebrow { display:none; }
+  .support-hero .support-hero-inner { padding-block:24px; }
+  .support-hero .page-intro h1 { margin:0 0 8px; font-size:clamp(2rem,9vw,2.375rem); }
+  .support-hero .page-intro p { font-size:1rem; line-height:1.5; }
+  .support-main.unified-support { padding-top:20px; }
+  .unified-support .search-panel { padding:16px; gap:12px; border-radius:var(--phone-radius); }
+  .unified-support :is(.search-button,.secondary-button,.category-filters button,.distance-field select) { min-height:var(--phone-control); border-radius:var(--phone-radius); }
+  .unified-support .category-filters { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); width:100%; gap:4px; }
+  .unified-support .category-filters button[aria-pressed="true"],.unified-support .view-switch button[aria-pressed="true"] { background:var(--og-ink); border-color:var(--og-ink); color:white; }
+  .unified-support .category-filters button { padding:6px 4px; min-width:0; font-size:.875rem; line-height:1.25; }
+  .unified-support .results-toolbar { gap:8px; }
+  .unified-support .discovery-card { border-radius:var(--phone-radius); padding:16px; }
+  .unified-support .support-card-summary { font-size:1rem; line-height:1.5; }
+  .unified-support .unified-map { border-radius:var(--phone-radius); }
+  .unified-map .phone-place:not([hidden]) {
+    margin-inline:8px; padding:12px 16px 4px; border-radius:16px; background:var(--phone-paper);
+  }
+  .phone-place .place-heading h3 { font-size:1.375rem; line-height:1.15; }
+  .phone-place [data-place-extra] { border-top:1px solid var(--og-line); margin-top:8px; padding-top:8px; }
+}

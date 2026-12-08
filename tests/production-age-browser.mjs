@@ -49,7 +49,7 @@ try {
   assert(await p.locator('.preview').evaluate(n=>n.inert&&n.getAttribute('aria-hidden')==='true'));
   const photo=width<=800?previewPhotos.mobile:previewPhotos.desktop;
   assert.equal(await p.locator('img').evaluate(i=>new URL(i.currentSrc).pathname),photo);
-  assert(outbound.every(url=>[origin+'/',origin+'/eligibility.css?v=4',origin+photo].includes(url)));
+  assert(outbound.every(url=>[origin+'/',origin+'/eligibility.css?v=8',origin+photo].includes(url)));
   const image=await ctx.request.get(origin+photo),bytes=await image.body();
   assert.equal(image.headers()['content-type'],'image/webp');assert.equal(bytes.toString('ascii',0,4),'RIFF');assert.equal(bytes.toString('ascii',8,12),'WEBP');
   await p.mouse.click(2,2);await p.keyboard.press('Escape');
@@ -57,7 +57,7 @@ try {
   const confirmationWidth=(await p.locator('.panel').boundingBox()).width;
   for(const title of ['Terms','Privacy']){
    await p.getByRole('link',{name:title,exact:true}).click();
-   await checkEntrance(p,title,['Return to Our Ground','Terms','Privacy']);
+   await checkEntrance(p,title,['ourground-support@googlegroups.com','Return to Our Ground','Terms','Privacy']);
    assert((await p.locator('.panel--policy').boundingBox()).width>=confirmationWidth);
    await p.getByRole('link',{name:'Return to Our Ground'}).click();
    await p.getByRole('heading',{name:ageTitle,exact:true}).waitFor();

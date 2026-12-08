@@ -113,6 +113,11 @@ export const isSocialTurn=(symbols:readonly string[])=>symbols.some(symbol=>symb
   symbols.every(symbol=>symbol==='greet'||symbol==='thanks'||symbol==='sequence');
 
 type SocialKind='greet'|'thanks';
+export const edenReactions=['wave','heart'] as const;
+export type EdenReaction=typeof edenReactions[number];
+export function validEdenReaction(value:unknown,choice:PublicDecision):value is EdenReaction {
+  return choice.kind==='message' && ((choice.key==='greet' && value==='wave') || (choice.key==='thanks' && value==='heart'));
+}
 // Gemini chooses and composes these neutral clauses. Whole-clause validation
 // prevents allowed words from being rearranged into uncited directory claims.
 export const socialClauses={

@@ -6,6 +6,7 @@ import {loadEnv} from 'vite';
 
 const patterns = [
   ['private-key', /-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----/g],
+  ['google-auth-key', /\bAQ\.[0-9A-Za-z_-]{40,}\b/g],
   ['google-api-key', /\bAIza[0-9A-Za-z_-]{35}\b/g],
   ['aws-access-key', /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g],
   ['supabase-secret-key', /\bsb_secret_[A-Za-z0-9_-]{20,}\b/g],

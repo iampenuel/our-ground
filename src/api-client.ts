@@ -33,8 +33,9 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}, authen
     if (error || !data.session) throw new BackendError(401, 'UNAUTHENTICATED', 'Sign in to continue.');
     headers.set('Authorization', 'Bearer ' + data.session.access_token);
   }
+  init.signal?.throwIfAborted();
   let response: Response;
-  try { response = await fetch('/api/v1/' + path.replace(/^\/+/, ''), { ...init, headers }); }
+  try { response = await fetch('/api/v1/' + path.replace(/^\/+/, ''), { ...init, headers, ...(authenticated?{cache:'no-store' as const,credentials:'same-origin' as const}:{}) }); }
   catch (error) {
     if (init.signal?.aborted) throw error;
     throw new BackendError(0, 'NETWORK_ERROR', 'Could not reach Our Ground. Check your connection and try again.');

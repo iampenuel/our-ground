@@ -1,7 +1,8 @@
+import { edenGivingContext } from './giving-bridge.ts';
 import {publicPageHeading} from '../../shared/eden-public-pages.ts';
 import {EDEN_NOTICE_VERSION,type EdenAction} from '../../shared/eden-assistant.ts';
 import {reduceEdenAgentInput,sameDirectoryView,validateEdenAgentContext,validateEdenAgentActionResponse,validateAgentReplyResponse,type EdenAgentIntent} from '../../shared/eden-agent.ts';
-import {clarificationReply,conversationChoices,isSocialTurn,projectPublicRequest,suggestedCity,socialReply,validSocialText,profileReply,type EdenConversationMemory,type PublicDecision,type EdenSurface} from '../../shared/eden-conversation.ts';
+import {clarificationReply,conversationChoices,isSocialTurn,projectPublicRequest,suggestedCity,socialReply,validSocialText,validEdenReaction,type EdenReaction,profileReply,type EdenConversationMemory,type PublicDecision,type EdenSurface} from '../../shared/eden-conversation.ts';
 import {edenLocalPageContext,edenPageContext,clearEdenRememberedSearch} from './application-bridge.ts';
 import {applyEdenPublicAction} from './live-actions.ts';
 import {applyPageControlResult,currentPageControls} from './page-controls.ts';
@@ -15,17 +16,17 @@ export function currentHostedContext(){
   const visibleHeading=document.querySelector<HTMLElement>('#app main h1');
   const heading=visibleHeading?publicPageHeading(page.page,visibleHeading.innerText.replace(/\s+/g,' ').trim()):undefined;
   const selected=rows.findIndex(r=>r.selected);
-  return validateEdenAgentContext({...page,directory:'public',...(heading?{heading}:{}),resultCount:rows.length,
+  return validateEdenAgentContext({...page,...(page.page==='give'&&edenGivingContext()?{giving:edenGivingContext()}:{}),directory:'public',...(heading?{heading}:{}),resultCount:rows.length,
     resourceIds:rows.map(r=>r.id),...(selected<0?{}:{selectedIndex:selected+1}),
     ...(['support','resource'].includes(page.page)?{view:view.mapState==='not-shown'?'list':'map',mappedCount:view.results.filter(r=>r.kind==='mapped').length,...(view.hasFilter?{filtered:true}:{})}:{}),
     ...(view.cityId?{cityId:view.cityId}:{}),searchState:view.loading,mapState:view.mapState});
 }
 
 type CommandOptions={
-  text:string;signal:AbortSignal;aiAvailable:boolean;onStatus:(message:string)=>void;onAction:()=>void;
+  text:string;messageId:string;signal:AbortSignal;aiAvailable:boolean;onStatus:(message:string)=>void;onAction:()=>void;
   request:(path:string,body:unknown,signal?:AbortSignal,correlationId?:string)=>Promise<Response>;
 };
-export type CommandReply={reply:string;speechTicket?:string};
+export type CommandReply={reply:string;speechTicket?:string;reaction?:{messageId:string;kind:EdenReaction}};
 function directControl(text:string):EdenSurface|undefined{
   const v=text.toLowerCase().trim().replace(/^(?:hey )?eden[, :]*/,'').replace(/^please /,'').replace(/[.!?]+$/,'').trim();
   if(/^(?:scroll|jump)(?: down| up)? to (?:the )?(?:matching )?(?:results|listings)$/.test(v))return 'scroll-results';
@@ -40,6 +41,8 @@ function directControl(text:string):EdenSurface|undefined{
 }
 function localAction(intent:EdenAgentIntent):EdenAction|null{
   switch(intent.goal){
+    case 'find-opportunities':return {type:'giving-search',city:intent.cityId,contributionType:intent.contributionType,radius:intent.radius};
+    case 'inspect-opportunity':return {type:'giving-open',index:intent.ordinal};
     case 'find-resources':return {type:'search',city:intent.cityId,category:intent.category,radius:intent.radius??10};
     case 'change-category':return {type:'refine',category:intent.category};
     case 'adjust-distance':return {type:'radius',radius:intent.radius};
@@ -71,6 +74,8 @@ export function createHostedConversation(){
       const data=await res.json().catch(()=>null);
       signal.throwIfAborted();
       if(!data||typeof data!=='object'||Array.isArray(data))throw new HostedTurnError('Eden couldn’t verify the response.',{stage:path==='result'?'reply':'decision',endpoint:path,httpStatus:res.status});
+      // Only a correlated reply can decorate the user message for this turn.
+      if(res.headers.get('x-eden-correlation-id')!==trace.diagnostic.correlationId)delete data.reaction;
       return data;
     };
     const say=(reply:string,outcome:'confirmed'|'clarification'|'unavailable'='clarification')=>{
@@ -116,9 +121,9 @@ export function createHostedConversation(){
     const controls=currentPageControls();
     const choices=conversationChoices(symbols,before,controls,previous);
     let followUp:number|undefined;
-    if(isSocialTurn(symbols)||!intent||intent.goal==='help'||choices.some(c=>c.kind==='search-and-open')){
+    if(isSocialTurn(symbols)||!intent||intent.goal==='help'||(intent.goal!=='find-opportunities'&&intent.goal!=='inspect-opportunity'&&choices.some(c=>c.kind==='search-and-open'))){
       let chosen:PublicDecision|undefined;
-      let replyText,speechTicket;
+      let replyText,speechTicket,proposedReaction:unknown;
       if(aiAvailable){
         const url=location.href;
         onStatus('Thinking…');
@@ -126,7 +131,7 @@ export function createHostedConversation(){
         check(url,before);
         chosen=choices.find(candidate=>JSON.stringify(candidate)===JSON.stringify(decision?.choice));
         if(decision?.engine!=='gemini'||!chosen)throw new HostedTurnError('Eden couldn’t verify the proposed action. You can try again.',{stage:'decision',endpoint:'understand'});
-        ({reply:replyText,speechTicket}=decision);
+        ({reply:replyText,speechTicket,reaction:proposedReaction}=decision);
       }else{
         // Public profile facts and explicit page controls also work without AI.
         chosen=choices.find(c=>c.kind==='message'&&(c.key==='identity'||c.key==='capabilities'));
@@ -150,7 +155,8 @@ export function createHostedConversation(){
         }
         if(!validSocialText(replyText,chosen.key))throw new HostedTurnError('Eden couldn’t verify that reply. You can try again.',{stage:'reply',endpoint:'understand'});
         trace.update({output:'model-text',outcome:'confirmed'});
-        return {reply:replyText,...ticketFrom(speechTicket)};
+        const reaction=isSocialTurn(symbols)&&validEdenReaction(proposedReaction,chosen)?{messageId:options.messageId,kind:proposedReaction}:undefined;
+        return {reply:replyText,...ticketFrom(speechTicket),...(reaction?{reaction}:{})};
       }
       if(chosen.kind==='search-and-open'){followUp=chosen.ordinal;trace.update({proposedAction:'search-and-open'});}
       intent=chosen.intent;

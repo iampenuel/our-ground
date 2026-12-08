@@ -1,5 +1,10 @@
 # Architecture
 
+## V2 protected candidate
+
+V2 adds optional personal accounts, scoped organization needs, independent opportunity review, guest giving discovery, bounded Eden actions and an online-first Home Screen manifest. Production remains on V1 until the final owner release decision. See [V2 architecture](architecture/v2-implementation.md), [qualification and rollback](release/v2-qualification.md), and [pilot operator guide](release/v2-operator-guide.md) for current behavior and verified limits. Historical sections below describe the existing foundations and earlier releases.
+
+
 Our Ground combines a TypeScript/Vite interface, a validated application API, a geographic directory, managed authentication, and the Gemini-powered Eden assistant. This overview describes the released implementation. Earlier proposals and dated engineering notes may describe older behavior.
 
 ```mermaid

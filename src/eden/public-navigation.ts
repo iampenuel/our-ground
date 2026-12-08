@@ -41,7 +41,8 @@ export function createEdenPublicNavigator(loadPage=loadPublicPage){
         lastFilter=v.loading==='ready'&&v.hasFilter&&kw&&v.cityId&&v.category&&v.radius?{city:v.cityId,category:v.category,radius:v.radius,keyword:kw.slice(0,100),until:Date.now()+15*60_000}:undefined;
       }
       window.history.pushState(null,'',target);trackPublicPageNavigation(target);mount(root);publishEdenApplication();
-      window.scrollTo?.({top:0,behavior:'instant'});
+      if (root.hasAttribute?.('data-eden-scrollport')) root.scrollTo({top:0,behavior:'instant'});
+      else window.scrollTo?.({top:0,behavior:'instant'});
     }finally{pending=false;}
   };
 }

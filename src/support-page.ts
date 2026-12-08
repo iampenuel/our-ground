@@ -1,3 +1,4 @@
+import {resourceSaveActions} from './personal-save-view.ts';
 import { geoapifyTerms as discoveryTerms } from '../shared/geoapify.ts';
 import type { GeoStatus as DiscoveryStatus, GeoPlace as DiscoveredPlace } from '../shared/geoapify.ts';
 import type { ResourceCard, ResourceDetail } from '../shared/contracts.ts';
@@ -14,6 +15,8 @@ import { apiRequest } from './api-client';
 import { escapeHtml as esc, arrow } from './ui';
 import { createKeyedSelection } from './discovery-selection';
 import { geoAttribution, geoSources } from './geoapify-view';
+import {phoneLayout} from './phone-layout';
+import {mountPhonePlace} from './phone-place';
 import { supportCards } from './support-view';
 import { combineSupportResults, filterSupportResults, supportMapPoints, readSupportState, supportUrl, defaultTerm, latestRequest } from './support-model';
 import type { SupportResult, SupportState } from './support-model';
@@ -43,6 +46,8 @@ export async function mountSupportPage(root:HTMLElement, options:SupportPageOpti
   const request=options.request??apiRequest;
   const mobile=window.matchMedia('(max-width: 900px)');
   let state=readSupportState(new URLSearchParams(location.search),mobile.matches);
+  const phone=phoneLayout();
+  if(phone.matches&&!new URLSearchParams(location.search).has('view')&&!options.syntheticDemo)state.view='map';
   if(options.syntheticDemo)state.mode='demo';
   if(options.resumedKeyword)state.keyword=options.resumedKeyword;
   let submitted:SupportState={...state};
@@ -72,7 +77,7 @@ export async function mountSupportPage(root:HTMLElement, options:SupportPageOpti
   let interpretation:LocationInterpretation|null=null,resolving=false,submitCooldownUntil=0,submitCooldownQuery:string|null=null,submitTimer:number|undefined;
   document.title=state.intent === 'give' ? 'Find ways to give — Our Ground' : 'Find support — Our Ground';
   root.innerHTML=`<div class="page-shell">${header('support')}<main id="main" tabindex="-1">
-    <section class="support-hero" aria-labelledby="supportTitle">${photograph('flowers-search','support-hero-photo',true)}<div class="og-container support-hero-inner"><div class="page-intro"><span class="page-eyebrow">Food, care & community</span><h1 id="supportTitle">${state.intent === 'give' ? 'Find ways to give<br>near you.' : 'Find support<br>near you.'}</h1><p>Search for food, healthcare and community support across the United States. Available listings and service information vary by area.</p></div></div></section>
+    <section class="support-hero" aria-labelledby="supportTitle">${photograph('flowers-search','support-hero-photo',true)}<div class="og-container support-hero-inner"><div class="page-intro"><span class="page-eyebrow">Food, care & community</span><h1 id="supportTitle">${state.intent === 'give' ? 'Find ways to give<br> near you.' : 'Find support<br> near you.'}</h1><p><span class="wide-copy">Search for food, healthcare and community support across the United States. Available listings and service information vary by area.</span><span class="phone-copy">Find food, healthcare and community services. Coverage varies by area.</span></p></div></div></section>
     <div class="og-container support-main unified-support">
       <form id="locationForm" class="search-panel" role="search" aria-label="Find community resources">
         ${locationSearchMarkup(state.location)}
@@ -165,7 +170,7 @@ export async function mountSupportPage(root:HTMLElement, options:SupportPageOpti
     if(activeResource&&state.resource===activeResource.id&&!visible.some(item=>item.kind==='directory'&&item.record.id===activeResource!.id)){
       linked.innerHTML='<p>Shared resource · shown separately from the matching results and their count.</p>'+supportCards([{kind:'directory',key:'directory:'+activeResource.id,record:{...activeResource,distance_miles:0}}],selection.current(),resultUrl(),submitted.intent,{activeResource:state.resource,linked:true});
     }
-    listScroll.querySelectorAll<HTMLElement>('[data-resource-content]').forEach(slot=>{const active=slot.dataset.resourceContent===state.resource;slot.hidden=!active;if(!active){slot.replaceChildren();return;}const facts=activeResource?resourceUsefulFacts(activeResource):'';slot.innerHTML=resourceLoading?'<p role="status">Loading additional information…</p>':activeResource?'<div class="support-resource-notice"><p>Selected resource</p><button type="button" class="support-resource-close" data-resource-close>Close</button></div>'+facts:resourceMessage?'<p>'+esc(resourceMessage)+'</p><button type="button" class="support-resource-close" data-resource-close>Close</button>':'';});
+    listScroll.querySelectorAll<HTMLElement>('[data-resource-content]').forEach(slot=>{const active=slot.dataset.resourceContent===state.resource;slot.hidden=!active;if(!active){slot.replaceChildren();return;}const facts=activeResource?resourceUsefulFacts(activeResource):'';slot.innerHTML=resourceLoading?'<p role="status">Loading additional information…</p>':activeResource?'<div class="support-resource-notice"><p>Selected resource</p><button type="button" class="support-resource-close" data-resource-close>Close</button></div>'+facts+resourceSaveActions(activeResource):resourceMessage?'<p>'+esc(resourceMessage)+'</p><button type="button" class="support-resource-close" data-resource-close>Close</button>':'';});
     listScroll.querySelectorAll<HTMLAnchorElement>('[data-resource-open]').forEach(button=>button.setAttribute('aria-expanded',String(button.dataset.resourceOpen===state.resource)));
     reports.restore();showDraftNotice();
     if(activeResource)el('supportResults').hidden=false;
@@ -197,7 +202,7 @@ export async function mountSupportPage(root:HTMLElement, options:SupportPageOpti
   function mapFailure(message?:string) { if(disposed)return;stopMapPicking();el('locationMapTools').hidden=true; mapFailed=true; map?.destroy(); map=null; el('supportMap').hidden=true; el('mapState').hidden=false; el('mapState').textContent=message??'Map unavailable. The matching results and details remain usable in the list. Reload to retry the map.';publishEdenApplication(); }
   function showMap() {
     const open=state.view==='map' && (submitted.mode!=='demo'||options.syntheticDemo===true);
-    el('supportMapFrame').hidden=!open;if(!open)stopMapPicking();
+    el('supportMapFrame').hidden=!open;place.select(selection.current());if(!open)stopMapPicking();
     mapButton.hidden=submitted.mode==='demo'&&!options.syntheticDemo;
     mapButton.setAttribute('aria-expanded',String(open)); mapButton.textContent=open?'Hide map':'Show map';
     el('supportContent').dataset.map=String(open);
@@ -214,7 +219,7 @@ export async function mountSupportPage(root:HTMLElement, options:SupportPageOpti
     });
     void mount(el('supportMap'),key=>selectResult(key,'map'),mapFailure,center).then(instance=>{
       if(disposed || mapFailed || !center || (submitted.mode==='demo'&&!options.syntheticDemo)) { instance.destroy(); return; }
-      map=instance;mapDirty=true;if(state.view==='map'){map.update(edenMapPoints(),center);mapDirty=false;map.select(selection.current(),true);}el('mapState').hidden=true;el('locationMapTools').hidden=!map.setLocationPicking||!map.getCenter;
+      map=instance;mapDirty=true;if(state.view==='map'){map.update(edenMapPoints(),center);mapDirty=false;map.select(selection.current(),true);}el('mapState').hidden=true;place.update();el('locationMapTools').hidden=!map.setLocationPicking||!map.getCenter;
     }).catch(error=>mapFailure(error instanceof Error&&error.message.startsWith('Geoapify’s free')?error.message:undefined)).finally(()=>{mapLoading=false;if(!disposed)publishEdenApplication();});
   }
   function edenMapPoints() {
@@ -228,16 +233,18 @@ export async function mountSupportPage(root:HTMLElement, options:SupportPageOpti
     if(!mobile.matches)revealResultInPanel(listScroll,card);
     if(focus) button.focus({preventScroll:!mobile.matches});
   }
+  const place=mountPhonePlace(root,()=>map,returnToList);
   const selection=createKeyedSelection((item:SupportResult)=>item.key,item=>{
     listScroll.querySelectorAll<HTMLButtonElement>('[data-result-key]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.resultKey===item?.key)));
     listScroll.querySelectorAll<HTMLElement>('[data-card-key]').forEach(card=>card.dataset.selected=String(card.dataset.cardKey===item?.key));
-    map?.select(item?.key??null);
+    map?.select(item?.key??null);place.select(item?.key??null);
     el('selectionStatus').textContent=item?`${item.kind==='geoapify'?item.record.name:item.record.title} selected.`:'';
   });
   function selectResult(key:string,origin:'card'|'map'='card') {
     selection.select(key);
     if(selection.current()!==key)return;
-    if(origin==='card'){if(state.view==='map')map?.select(key,true);}
+    if(phone.matches&&state.view==='map'&&origin==='map'){place.select(key,true);map?.select(key,true);}
+    else if(origin==='card'){if(state.view==='map')map?.select(key,true);}
     else {
       if(mobile.matches) {state.view='list';showMap();updateUrl();}
       revealSelected(mobile.matches);
@@ -582,7 +589,7 @@ export async function mountSupportPage(root:HTMLElement, options:SupportPageOpti
   el('locationForm').addEventListener('input',()=>publishEdenApplication());
   el('locationForm').addEventListener('change',()=>publishEdenApplication());
   if(options.syntheticDemo)el<HTMLInputElement>('demoMode').disabled=true;
-  const dispose=()=>{if(disposed)return;disposed=true;unregisterEden();resourceReveal.cancel();resourceLoads.cancel();reports.destroy();resolutions.cancel();if(submitTimer!==undefined)window.clearTimeout(submitTimer);searchReveal.cancel();locationControl.destroy();window.removeEventListener('popstate',restoreUrlState);window.removeEventListener('pagehide',dispose);searches.cancel();pages.cancel();map?.destroy();mobile.removeEventListener('change',changeLayout);};
+  const dispose=()=>{if(disposed)return;disposed=true;place.dispose();unregisterEden();resourceReveal.cancel();resourceLoads.cancel();reports.destroy();resolutions.cancel();if(submitTimer!==undefined)window.clearTimeout(submitTimer);searchReveal.cancel();locationControl.destroy();window.removeEventListener('popstate',restoreUrlState);window.removeEventListener('pagehide',dispose);searches.cancel();pages.cancel();map?.destroy();mobile.removeEventListener('change',changeLayout);};
   window.addEventListener('pagehide',dispose,{once:true});setPublicPageDisposer(dispose);
   await checkAvailability();
 }

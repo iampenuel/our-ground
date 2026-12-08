@@ -196,7 +196,7 @@ export function mountHostedLive(host:HTMLElement,o:Options){
         const result=await api('live/availability',{noticeVersion:EDEN_NOTICE_VERSION},check.signal);
         check.signal.throwIfAborted();
         if(result?.available!==true||result.scope!=='application')throw new EdenLiveServiceError('application',503);
-        state.textContent='';confirm.disabled=false;confirm.focus();
+        state.textContent='';confirm.disabled=false;if(!host.querySelector<HTMLElement>('#eden-panel')?.hidden)confirm.focus();
       }catch(error){
         if(preflight!==check)return;
         const message=error instanceof EdenLiveServiceError?edenLiveServiceMessage(error):undefined;

@@ -260,7 +260,7 @@ test('hosted courtesy stays one inference after verified search and selection, a
     if(name==='choose_public_step'){
       const choice=input.choices.find(option=>option.key==='thanks');
       const count=captured.filter(call=>call.name==='choose_public_step').length;
-      args={choice:choice.id,social_text:["You're very welcome!",'Our food resources are here today.','No problem!'][count-1]};
+      args={choice:choice.id,social_text:["You're very welcome!",'Our food resources are here today.','No problem!','My pleasure!'][count-1],...(count===1?{reaction:'heart'}:count===4?{reaction:'wave'}:{})};
     }else if(name==='perform_public_resource_action'){
       args={action:input.semantic_request.goal==='find-resources'
         ?{type:'search',city:'new-york-ny',category:'community',radius:10}
@@ -285,7 +285,7 @@ test('hosted courtesy stays one inference after verified search and selection, a
   const courtesy=context=>call('understand',{symbols:projectPublicRequest('Thanks for helping me find that.'),context,controls:[],previous});
   const first=await courtesy(results);
   assert.equal(first.status,200);assert.equal(first.headers.get('x-eden-text-model'),'gemini-3.5-flash-lite');
-  const {reply,speechTicket}=await first.json();assert.equal(reply,"You're very welcome!");assert.match(speechTicket,/^[A-Za-z0-9_-]{43}$/);
+  const {reply,speechTicket,reaction}=await first.json();assert.equal(reaction,'heart');assert.equal(reply,"You're very welcome!");assert.match(speechTicket,/^[A-Za-z0-9_-]{43}$/);
   const details=await call('plan',{intent:{goal:'inspect-resource',ordinal:1,view:'details'},context:results});
   assert.equal(details.status,200);
   const selected={...results,page:'resource',selectedIndex:1};
@@ -300,9 +300,11 @@ test('hosted courtesy stays one inference after verified search and selection, a
   assert.equal(body.error.code,'EDEN_INVALID_AGENT_OUTPUT');assert(!body.speechTicket);assert(!JSON.stringify(body).includes('food resources'));
   const recovered=await courtesy(selected);
   assert.equal(recovered.status,200);assert.equal((await recovered.json()).reply,'No problem!');
-  assert.equal(captured.length,7);
+  const wrongReaction=await courtesy(selected);
+  assert.equal(wrongReaction.status,502);assert.equal(wrongReaction.headers.get('x-eden-error-stage'),'social-output');
+  assert.equal(captured.length,8);
   const social=captured.filter(call=>call.name==='choose_public_step');
-  assert.equal(social.length,3);
+  assert.equal(social.length,4);
   assert(social.every(({payload,input})=>payload.store===false&&!Object.hasOwn(payload,'previous_interaction_id')&&input.choices.length===1&&!ids.some(id=>payload.input.includes(id))&&!payload.input.includes('Thanks for helping')));
   const voice=await handle(req('speech',{speechTicket},{headers}),'speech');
   assert.equal(voice.status,200);assert.deepEqual(spoken,[reply]);

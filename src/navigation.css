@@ -38,3 +38,13 @@
 
 @media (max-width: 900px) { .og-footer-inner { gap: 1rem; } .og-footer nav { width: 100%; } }
 @media (max-width: 600px) { .og-footer-inner { align-items: start; flex-direction: column; padding-block: 1.5rem; } .og-footer nav { gap: 1rem; } }
+
+@media (max-width: 767px), (orientation: landscape) and (max-height: 500px) and (max-width: 932px) and (pointer: coarse) {
+  :root { --og-edge-gutter:var(--phone-edge); }
+  .og-site-header .og-header-inner { min-height:60px; width:calc(100% - 2 * var(--phone-edge)); }
+  .og-site-header .og-mobile-menu summary { min-width:64px; padding:0; justify-content:flex-end; gap:8px; }
+  .og-site-header .og-mobile-menu[open] summary { background:transparent; }
+  .og-site-header .og-mobile-menu nav { padding:8px var(--phone-edge) 20px; gap:0; background:var(--phone-paper); border-radius:0 0 16px 16px; }
+  .og-site-header .og-mobile-menu nav a { padding:12px 0; border-top:1px solid var(--og-line); }
+  .og-site-header .og-mobile-menu nav a:last-child { color:var(--og-green); font-weight:600; }
+}

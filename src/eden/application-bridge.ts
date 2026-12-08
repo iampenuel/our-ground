@@ -72,6 +72,8 @@ export function closeEdenPublicDetails(signal:AbortSignal):EdenActionResult {
   return active.back(signal);
 }
 export function edenActionLabel(action: EdenAction) {
+  if(action.type==='giving-search')return 'Find current reviewed giving opportunities';
+  if(action.type==='giving-open')return 'Open contribution instructions for opportunity '+action.index;
   if(action.type==='navigate-support')return'Open Find Support';
   if(action.type==='read-results')return'Read the current results';
   if(action.type==='clear-filters')return'Clear the results filter';

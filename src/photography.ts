@@ -1,4 +1,6 @@
 import './photography.css';
+import { phoneQuery } from './phone-layout';
+import { phoneHomePhoto } from '../shared/home-photography';
 
 const assets = {
   'account-community-approved': [1672, 941],
@@ -23,7 +25,7 @@ export function photograph(name: keyof typeof assets, className = '', eager = fa
   const responsive = name === 'account-community-approved' || name === 'community-health-outreach-editorial' || name === 'community-resource-exterior-editorial';
   const source = `/images/our-ground/${name}`;
   return `<div class="og-photograph ${className}" data-photograph>
-    <picture>${refreshedHero ? '<source media="(max-width: 800px)" srcset="/images/our-ground/hero-courtyard-realistic-800.webp" width="800" height="450">' : ''}${courtyard ? '<source media="(max-width: 900px)" srcset="/images/our-ground/hero-courtyard-approved-mobile.webp" width="960" height="720">' : ''}${family ? '<source media="(max-width: 900px)" srcset="/images/our-ground/hero-family-mobile.webp" width="768" height="1365">' : ''}<img src="${source}${responsive ? '-1200' : ''}.webp"${courtyard ? ' srcset="/images/our-ground/hero-courtyard-approved-1200.webp 1200w, /images/our-ground/hero-courtyard-approved-desktop.webp 1672w" sizes="(max-width: 1672px) 100vw, 1672px"' : ''}${responsive ? ` srcset="${source}-780.webp 780w, ${source}-1200.webp 1200w, ${source}.webp ${width}w" sizes="(max-width: 900px) 91vw, 36rem"` : ''} width="${width}" height="${height}" alt="" loading="${eager ? 'eager' : 'lazy'}" decoding="async"${family || courtyard || refreshedHero ? ' fetchpriority="high"' : ''}></picture>
+    <picture>${refreshedHero ? `<source media="${phoneQuery}" srcset="${phoneHomePhoto.srcset}" sizes="${phoneHomePhoto.sizes}" width="1512" height="900"><source media="(max-width: 800px)" srcset="/images/our-ground/hero-courtyard-realistic-800.webp" width="800" height="450">` : ''}${courtyard ? '<source media="(max-width: 900px)" srcset="/images/our-ground/hero-courtyard-approved-mobile.webp" width="960" height="720">' : ''}${family ? '<source media="(max-width: 900px)" srcset="/images/our-ground/hero-family-mobile.webp" width="768" height="1365">' : ''}<img src="${source}${responsive ? '-1200' : ''}.webp"${courtyard ? ' srcset="/images/our-ground/hero-courtyard-approved-1200.webp 1200w, /images/our-ground/hero-courtyard-approved-desktop.webp 1672w" sizes="(max-width: 1672px) 100vw, 1672px"' : ''}${responsive ? ` srcset="${source}-780.webp 780w, ${source}-1200.webp 1200w, ${source}.webp ${width}w" sizes="(max-width: 900px) 91vw, 36rem"` : ''} width="${width}" height="${height}" alt="" loading="${eager ? 'eager' : 'lazy'}" decoding="async"${family || courtyard || refreshedHero ? ' fetchpriority="high"' : ''}></picture>
     <span class="og-photo-unavailable" hidden>Image unavailable</span>
   </div>`;
 }

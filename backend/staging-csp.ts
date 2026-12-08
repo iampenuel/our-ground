@@ -23,7 +23,8 @@ export function renderVercelSecurityConfig(base:VercelSecurityConfig,authOrigin?
   if(live)documentHeaders['Content-Security-Policy']=documentHeaders['Content-Security-Policy'].replace("connect-src 'self' ","connect-src 'self' wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained ");
   config.headers=[
     {source:'/(.*)',headers:Object.entries(documentHeaders).map(([key,value])=>({key,value}))},
-    ...privatePaths.map(source=>({source,headers:Object.entries(privateDocumentHeaders).map(([key,value])=>({key,value}))}))
+    ...privatePaths.map(source=>({source,headers:Object.entries(privateDocumentHeaders).map(([key,value])=>({key,value}))})),
+    {source:'/manifest.webmanifest',headers:[{key:'Content-Type',value:'application/manifest+json; charset=utf-8'}]}
   ];
   return config;
 }

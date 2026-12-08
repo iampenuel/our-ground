@@ -8,9 +8,13 @@ const targets:Partial<Record<EdenSurface,EdenUiTarget>>={
   'focus-location':'location','focus-radius':'radius','show-map':'map-toggle','show-list':'map-toggle','submit-search':'submit','back-to-map':'close-details',
   'scroll-up':'page','scroll-down':'page'
 };
+function pageScroller() {
+  return document.querySelector<HTMLElement>('#app[data-eden-scrollport]') ?? document.scrollingElement;
+}
 export function currentPageControls():EdenSurface[] {
   if(!edenPublicPagePolicy(location.pathname).assistant)return [];
-  return (Object.keys(targets) as EdenSurface[]).filter(key=>resolveEdenUiTarget(targets[key]!,true)&&(!['scroll-up','scroll-down'].includes(key)||(document.scrollingElement?.scrollHeight??0)>innerHeight));
+  const page=pageScroller();
+  return (Object.keys(targets) as EdenSurface[]).filter(key=>resolveEdenUiTarget(targets[key]!,true)&&(!['scroll-up','scroll-down'].includes(key)||(page?.scrollHeight??0)>(page?.clientHeight??innerHeight)));
 }
 const unavailable=(message:string):EdenActionResult=>({status:'unavailable',message});
 const done=(message:string):EdenActionResult=>({status:'done',message});
@@ -25,8 +29,8 @@ export async function applyPageControlResult(control:EdenSurface,signal:AbortSig
   }
   if(control==='submit-search')return performEdenVisibleAction('submit','Search the public directory','press',signal,s=>executeDirectoryControl(s));
   if(control==='scroll-up'||control==='scroll-down')return performEdenVisibleAction('page',control==='scroll-up'?'Scroll up the page':'Scroll down the page','scroll',signal,()=>{
-    const page=document.scrollingElement!,before=page.scrollTop;
-    window.scrollBy({top:(control==='scroll-up'?-1:1)*innerHeight*.75,behavior:'instant'});
+    const page=pageScroller()!,before=page.scrollTop;
+    page.scrollBy({top:(control==='scroll-up'?-1:1)*page.clientHeight*.75,behavior:'instant'});
     return done(Math.abs(page.scrollTop-before)>0?'The page has scrolled.':control==='scroll-up'?'You’re at the top of this page.':'You’re at the bottom of this page.');
   });
   if(control==='show-list'||control==='show-map')return performEdenVisibleAction('map-toggle',control==='show-map'?'Show the matching locations map':'Show the matching results list','press',signal,()=>{

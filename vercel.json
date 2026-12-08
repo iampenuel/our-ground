@@ -12,6 +12,18 @@
       "destination": "/api/index?path=:path*"
     },
     {
+      "source": "/account",
+      "destination": "/account/entry.html"
+    },
+    {
+      "source": "/auth/callback",
+      "destination": "/auth/entry.html"
+    },
+    {
+      "source": "/",
+      "destination": "/home/entry.html"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }
@@ -188,6 +200,15 @@
         {
           "key": "Referrer-Policy",
           "value": "no-referrer"
+        }
+      ]
+    },
+    {
+      "source": "/manifest.webmanifest",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/manifest+json; charset=utf-8"
         }
       ]
     }

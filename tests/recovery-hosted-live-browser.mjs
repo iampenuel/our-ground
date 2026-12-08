@@ -155,7 +155,7 @@ async function waitListening(){
  await p.waitForFunction(()=>['listening','error','ended','permission-required'].includes(document.querySelector('[data-live-phase]')?.dataset.livePhase),null,{timeout:60000});
  assert.equal(await p.locator('[data-live-state]').innerText(),'Listening');
 }
-const expectedInput={identity:/who.*you/i,capabilities:/help/i,search:/Harrisburg/i,details:/first.*result/i,food:/food/i,page:/page/i,map:/map/i};
+const expectedInput={giving:/food.*opportunit.*Harrisburg/i,identity:/who.*you/i,capabilities:/help/i,search:/Harrisburg/i,details:/first.*result/i,food:/food/i,page:/page/i,map:/map/i};
 async function utter(label,fixture=label){
  activeStep=label;await p.evaluate(v=>{window.qaStep=v;},label);
  const bytes=await readFile(join(process.env.EDEN_QA_SPEECH_DIR,fixture+'.wav'));
@@ -174,21 +174,21 @@ async function speak(label,fixture=label){
 try{
  await p.goto(origin);
  const ageAcknowledgment=p.getByRole('button',{name:"I'm 19 or older",exact:true});
- if(await ageAcknowledgment.isVisible())await ageAcknowledgment.click();
+ if(await ageAcknowledgment.isVisible()){await ageAcknowledgment.click();await p.waitForLoadState('domcontentloaded');await p.reload({waitUntil:'domcontentloaded'});}
  // Chrome loads AudioWorklet modules outside Playwright's ordinary page routes.
  // Authenticate only this public first-party asset. Redirects cannot carry the credential.
  const asset=origin+'/audio/eden-live-capture-worklet.js',cdp=await ctx.newCDPSession(p);
  await cdp.send('Fetch.enable',{patterns:[{urlPattern:asset,requestStage:'Request'}]});
  cdp.on('Fetch.requestPaused',async e=>{
    if(e.request.url!==asset){await cdp.send('Fetch.failRequest',{requestId:e.requestId,errorReason:'BlockedByClient'});return;}
-   const upstream=await fetch(asset,{redirect:'error',headers:{'x-vercel-trusted-oidc-idp-token':process.env.VERCEL_OIDC_TOKEN}});
+   const upstream=await fetch(asset,{redirect:'error',headers:{'x-vercel-trusted-oidc-idp-token':process.env.VERCEL_OIDC_TOKEN,'Cookie':(await ctx.cookies(origin)).map(c=>c.name+'='+c.value).join('; ')}});
    receipt.workletHTTP=upstream.status;
    await cdp.send('Fetch.fulfillRequest',{requestId:e.requestId,responseCode:upstream.status,responseHeaders:[{name:'Content-Type',value:upstream.headers.get('content-type')}],body:Buffer.from(await upstream.arrayBuffer()).toString('base64')});
  });
  assert.equal(await p.evaluate(async()=>(await(await fetch('/ourground-build-evidence.json')).json()).source_commit),sha);
  await p.locator('.eden-launch').click();await p.locator('[data-live-start]').click();
  if(await p.locator('.eden-consent').isVisible()){
-   for(const box of await p.locator('.eden-consent input:visible').all())await box.check();await p.locator('[data-continue]').click();
+   for(const selector of ['[data-adult]','[data-hosted-consent]']){const box=p.locator('.eden-consent '+selector);if(await box.isVisible())await box.check();}await p.locator('[data-continue]').click();
  }
  await p.locator('[data-live-confirm]').waitFor();assert.equal(await p.evaluate(()=>window.qaTracks.length),0);
  // One explicit admission-denied fixture proves retry in the same document.
@@ -247,6 +247,7 @@ try{
    if(name==='search')receipt.observations.search=new URL(p.url()).pathname==='/support'&&await p.locator('#locationInput').inputValue()==='Harrisburg, PA';
    if(name==='details'&&interrupt)receipt.interruptReply=reply;
    if(name==='details')receipt.observations.details=await p.locator('[data-card-key^="directory:"]').first().locator('[data-resource-content]:visible').count()>0;
+   if(name==='giving')receipt.observations.giving=new URL(p.url()).pathname==='/give'&&await p.locator('[name=type]').inputValue()==='food'&&await p.getByText(/No reviewed opportunities match/).isVisible()&&/no|zero|not.*(?:need|opportunit)/i.test(reply);
    if(name==='food')receipt.observations.food=await p.locator('[data-need="food"][aria-pressed="true"],[data-category="food"][aria-pressed="true"]').count()>0;
    if(name==='page')receipt.observations.page=/support|food|search|results|resource|map/i.test(reply)&&!receipt.tools.includes('unknown');
    if(name==='map')receipt.observations.map=await p.locator('#showSupportMap').getAttribute('aria-expanded')==='true'&&await p.locator('[data-resource-content]:visible').count()===0;
@@ -279,7 +280,7 @@ try{
  receipt.graphPeakByStep=await p.evaluate(()=>window.qaStepPeak);
  for(const step of ['introduction',...Object.keys(receipt.observations)])assert(receipt.graphPeakByStep[step]>.001&&receipt.providerByStep[step].outputPeak>.002&&receipt.providerByStep[step].outputSamples>=1200,'No measured speech playback: '+step);
  receipt.status='PASS';
-}catch(e){process.exitCode=1;receipt.failedAt=activeStep;receipt.failure=String(e.message).split('\n')[0].slice(0,240);receipt.ui=await p.locator('[data-live-state]').innerText().catch(()=>'');}
+}catch(e){process.exitCode=1;receipt.failedAt=activeStep;receipt.failure=String(e.message).split('\n')[0].slice(0,240);receipt.ui=await p.locator('#eden-assistant').innerText().catch(()=>'');}
 finally{
  if(process.env.EDEN_QA_TEAM_OVERLAP==='1'){receipt.teamOverlap=await overlap??{status:'BLOCKED',stage:'primary-setup'};
    if(receipt.teamOverlap.status!=='PASS')process.exitCode=1;}

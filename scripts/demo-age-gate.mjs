@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { chromium } from 'playwright-core';
 import { build } from 'vite';
+import { homepagePreviewCss } from '../vite.config.ts';
 import { handleApi } from '../backend/app.ts';
 import { DemoRepository } from '../backend/demo.ts';
 import { browserSecurityHeaders } from '../shared/security-headers.ts';
@@ -178,7 +179,7 @@ try {
   browser = await chromium.launch({ channel: 'chrome', headless, args: ['--disable-background-networking', '--no-proxy-server'] })
     .catch(error => { throw Error('Could not start Google Chrome. Install Chrome and retry.', { cause: error }); });
   console.log('Preparing the local Our Ground app…');
-  await build({ root, configFile: false, envFile: false, envPrefix: [], mode: 'age-gate-demo',
+  await build({ root, configFile: false, plugins:[homepagePreviewCss], envFile: false, envPrefix: [], mode: 'age-gate-demo',
     cacheDir: join(temporary, 'cache'), logLevel: 'error', build: { outDir: site } });
   if (!cancellation.signal.aborted) {
     server = await startAgeGateServer({ app: serve });

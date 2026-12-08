@@ -1,3 +1,5 @@
+import { emailSelfServiceEnabled } from '../shared/account-entry.ts';
+import { validateAccountIntent, type AccountIntent } from '../shared/account-intent.ts';
 import { exactAuthOrigins, googleCallbackCode, googleOAuthOptions, loopbackUrl, validGoogleFlowId, validAuthConfiguration, withoutProviderCredentials } from '../shared/auth-security';
 import type { PendingGoogle } from '../shared/auth-security';
 import { createClient, type AuthChangeEvent, type Session, type SupabaseClient } from '@supabase/supabase-js';
@@ -15,9 +17,33 @@ export function isGoogleSignInConfigured() {
   return isSignInConfigured() && !fixtureBrowser() && import.meta.env.VITE_GOOGLE_AUTH_ENABLED==='true'
     && exactAuthOrigins(import.meta.env.VITE_ACCOUNT_ALLOWED_ORIGINS).includes(window.location.origin);
 }
+const emailLinkKey='ourground.email.pkce.pending';
+type EmailFlow = {kind:'register'|'recover'; flowId?:string};
+let emailFlow:EmailFlow|undefined;
+export async function beginEmailLink(kind:'register'|'recover',email:string,password:string) {
+  if(!emailSelfServiceEnabled||!isGoogleSignInConfigured()||emailFlow)throw Error('Email sign-in is unavailable.');
+  const flow:EmailFlow={kind};
+  emailFlow=flow;sessionStorage.removeItem(pendingGoogleKey);
+  const callback=location.origin+'/auth/callback';
+  try {
+    const result=kind==='register'
+      ? await authClient().auth.signUp({email,password,options:{emailRedirectTo:callback}})
+      : await authClient().auth.resetPasswordForEmail(email,{redirectTo:callback});
+    if(result.error)throw result.error;
+    if(result.data&&'session' in result.data&&result.data.session)return true;
+    if(!validGoogleFlowId(flow.flowId))throw Error('Could not match this email request.');
+    localStorage.setItem(emailLinkKey,JSON.stringify({origin:location.origin,kind,flowId:flow.flowId,startedAt:Date.now(),nonce:crypto.randomUUID()}));
+    return false;
+  }finally{emailFlow=undefined;}
+}
+export function clearCompletedEmailRequest() {
+  localStorage.removeItem(emailLinkKey);
+}
 const sessionStorageAdapter={
   getItem(key:string) { const value=window.localStorage.getItem(key);if(value===null)return null;const cleaned=withoutProviderCredentials(value);if(cleaned!==value)window.localStorage.setItem(key,cleaned);return cleaned; },
-  setItem(key:string,value:string) { window.localStorage.setItem(key,withoutProviderCredentials(value)); },
+  setItem(key:string,value:string) { window.localStorage.setItem(key,withoutProviderCredentials(value));
+    // The SDK returns no flow ID from recovery. Remember only its per-request slot ID.
+    if(emailFlow){const slot=/-flow-([A-Za-z0-9_-]{8,64})-code-verifier$/.exec(key);if(slot)emailFlow.flowId=slot[1];} },
   removeItem(key:string) { window.localStorage.removeItem(key); }
 };
 export function authClient() {
@@ -35,8 +61,18 @@ export async function verifyEmailCode(email: string, code: string): Promise<void
   const { data, error } = await authClient().auth.verifyOtp({ email: email.trim(), token: code.trim(), type: 'email' });
   if (error || !data.session || !data.user?.email_confirmed_at) throw new Error('That code could not be verified or has expired. Request a new code and try again.');
 }
-export async function signInWithGoogle(requestAccess = false):Promise<void> {
+export async function signInWithGoogle(requestAccess: boolean | AccountIntent = false, signal?:AbortSignal):Promise<void> {
   if(!isGoogleSignInConfigured())throw new Error('Google sign-in is not configured for this address.');
+  // OAuth initiation builds a URL locally even when the provider is paused. Check its
+  // public configuration on user action before sending the browser away from its guest exit.
+  try {
+    const timeout = AbortSignal.timeout(8000);
+    const response = await fetch(new URL('/auth/v1/settings',import.meta.env.VITE_SUPABASE_URL), {
+      headers:{apikey:import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}, credentials:'omit',
+      redirect:'error', cache:'no-store', referrerPolicy:'no-referrer', signal:signal ? AbortSignal.any([signal,timeout]) : timeout,
+    });
+    if (!response.ok || (await response.json()).external?.google !== true) throw Error();
+  } catch { throw new Error('Sign-in is temporarily unavailable. You can try again or continue as a guest.'); }
   try {
     const {data,error}=await authClient().auth.signInWithOAuth(googleOAuthOptions(window.location.origin,exactAuthOrigins(import.meta.env.VITE_ACCOUNT_ALLOWED_ORIGINS),isGoogleSignInConfigured()));
     if(error||!data.url||!validGoogleFlowId(data.flowId))throw new Error('Could not begin Google sign-in.');
@@ -46,14 +82,16 @@ export async function signInWithGoogle(requestAccess = false):Promise<void> {
     // specific flow ID out of the URL and use it for the matching exchange.
     const pending: PendingGoogle = {
       origin: window.location.origin, startedAt: Date.now(), nonce: crypto.randomUUID(),
-      flowId: data.flowId, requestAccess,
+      flowId: data.flowId, requestAccess: requestAccess === true,
+      intent: typeof requestAccess === 'object' ? validateAccountIntent(requestAccess) ?? undefined : undefined,
     };
+    signal?.throwIfAborted();
     window.sessionStorage.setItem(pendingGoogleKey, JSON.stringify(pending));
     window.location.assign(target.href);
   } catch { window.sessionStorage.removeItem(pendingGoogleKey);throw new Error('Google sign-in could not be started. Please try again.'); }
 }
 /** Only the locally initiated PKCE callback may exchange a code; return is fixed. */
-export async function finishAuthCallback(): Promise<void> {
+export async function finishAuthCallback(): Promise<AccountIntent | 'password-recovery' | void> {
   const url=new URL(window.location.href);
   let pending:PendingGoogle|null=null;
   try { pending=JSON.parse(window.sessionStorage.getItem(pendingGoogleKey)??'null'); }catch{ /* Missing or corrupted state fails closed. */ }
@@ -63,14 +101,36 @@ export async function finishAuthCallback(): Promise<void> {
   // Scrub credentials/error details before any exchange, rendering, or further requests.
   window.history.replaceState(null,'','/account');
   window.sessionStorage.removeItem(pendingGoogleKey);
+  if(callback && !pending && isGoogleSignInConfigured()){
+    let link: (PendingGoogle & {kind:string})|null=null;
+    try{link=JSON.parse(localStorage.getItem(emailLinkKey)??'null');}catch{/* No matching email request. */}
+    if(link&&['register','recover'].includes(link.kind)&&validGoogleFlowId(link.flowId)&&link.origin===url.origin&&Number.isFinite(link.startedAt)&&Date.now()>=link.startedAt&&Date.now()-link.startedAt<3600000){
+      const code=googleCallbackCode(url,link,true,Date.now(),3600000);
+      if(code){
+        const {data,error}=await authClient().auth.exchangeCodeForSession(code,{flowId:link.flowId});
+        if(error||!data.session||!data.user?.email_confirmed_at)throw Error('This email link is invalid or expired. Request a new link in this browser.');
+        localStorage.removeItem(emailLinkKey);
+        return link.kind==='recover'&&'redirectType' in data&&data.redirectType==='recovery'?'password-recovery':{destination:'/account'};
+      }
+    }
+  }
   let code:string|null;
   try { code=googleCallbackCode(url,pending,isGoogleSignInConfigured()); }
-  catch { throw new Error('This sign-in request is invalid, expired, or was opened in another browser. Start sign-in again.'); }
+  catch {
+    // Only restore the local, bounded organization intent on a failed callback.
+    if (callback && pending?.origin === url.origin && pending.requestAccess === true
+      && Date.now() >= pending.startedAt && Date.now() - pending.startedAt < 300000)
+      window.history.replaceState(null, '', '/account?intent=request');
+    if (url.searchParams.get('error') === 'access_denied' || new URLSearchParams(url.hash.slice(1)).get('error') === 'access_denied')
+      throw new Error('Google sign-in was canceled. You can try again or continue as a guest.');
+    throw new Error('This sign-in request is invalid, expired, or was opened in another browser. Start sign-in again.');
+  }
   if(!code)return;
+  if (pending?.requestAccess === true) window.history.replaceState(null, '', '/account?intent=request');
   try {
     const {data, error} = await authClient().auth.exchangeCodeForSession(code, pending?.flowId ? {flowId:pending.flowId} : undefined);
     if (error || !data.session) throw new Error('Missing session');
-    if (pending?.requestAccess === true) window.history.replaceState(null, '', '/account?intent=request');
+    return validateAccountIntent(pending?.intent) ?? { destination: pending?.requestAccess ? '/account?intent=request' : '/account' };
   }
   catch { throw new Error('This sign-in request is invalid or expired. Start sign-in again.'); }
 }

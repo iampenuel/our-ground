@@ -89,3 +89,34 @@ main:focus { outline: none; }
 @media (forced-colors: active) {
   :focus-visible { outline-color: Highlight !important; }
 }
+
+/* Saving is available on public detail surfaces before account CSS is loaded. */
+.og-save-actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1rem; }
+
+.phone-copy { display:none; }
+
+@media (max-width: 767px), (orientation: landscape) and (max-height: 500px) and (max-width: 932px) and (pointer: coarse) {
+  :root {
+    --phone-edge: max(20px, env(safe-area-inset-left), env(safe-area-inset-right));
+    --phone-paper: #f8f7f4;
+    --phone-night: #202222;
+    --og-paper: var(--phone-paper);
+    --og-ink: #292b2a;
+    --og-muted: #62625e;
+    --og-line: #d5d2cc;
+    --og-surface-soft: #e9e6e1;
+    --og-border-strong: #787772;
+    --phone-radius: 12px;
+    --phone-control: 3rem;
+    --entry-photo-height: min(90vw, 46svh, 25rem);
+    --og-gutter: var(--phone-edge);
+    --og-edge-gutter: var(--phone-edge);
+  }
+  html[data-photo-page], html[data-photo-page] body { background:var(--phone-night); }
+  html[data-photo-page] body { padding-inline:0; }
+  .og-button--dark { background:var(--og-ink); }
+  .og-button--dark:hover { background:var(--phone-night); }
+  .wide-copy { display:none; }
+  .phone-copy { display:inline; }
+}
+@media (max-width: 350px) { :root { --phone-edge:max(16px,env(safe-area-inset-left),env(safe-area-inset-right)); } }

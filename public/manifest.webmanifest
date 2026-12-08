@@ -1,0 +1,15 @@
+{
+  "id": "/",
+  "name": "Our Ground",
+  "short_name": "Our Ground",
+  "description": "Find local support and reviewed ways to give.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#FCFCFA",
+  "theme_color": "#1C332C",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

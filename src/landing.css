@@ -87,3 +87,57 @@
 @media (max-width: 700px) {
   .og-giving-paths { grid-template-columns: minmax(0, 1fr); }
 }
+
+@media (max-width: 767px), (orientation: landscape) and (max-height: 500px) and (max-width: 932px) and (pointer: coarse) {
+  .og-home { position:relative; background:var(--phone-paper); }
+  .og-home .og-site-header {
+    position:sticky; top:0; margin-bottom:calc(-1 * var(--og-home-header-height,60px));
+    color:white; background:transparent; border:0;
+  }
+  .og-home .og-site-header :is(.og-brand, summary) { color:inherit; }
+  .og-home[data-scrolled] .og-site-header,.og-home .og-site-header:has(details[open]) { color:var(--og-ink); background:var(--phone-paper); }
+  .og-home-hero { display:flex; flex-direction:column; align-items:stretch; min-height:0; background:var(--phone-night); }
+  .og-home-hero .og-hero-photo {
+    flex:none; position:relative; inset:auto; order:0; z-index:0; width:100%;
+    /* Match the 1512:900 source window until the taller tablet/landscape layout takes over. */
+    height:calc(min(100vw * 900 / 1512,26rem) + env(safe-area-inset-top)); background:var(--phone-night);
+  }
+  .og-home-hero .og-hero-photo picture,.og-home-hero .og-hero-photo img { display:block; width:100%; height:100%; }
+  .og-home-hero .og-hero-photo img { position:static; max-height:none; object-fit:cover; object-position:right 56%; mask-image:none; }
+  .og-home-hero .og-hero-photo::after {
+    background:linear-gradient(to bottom,var(--phone-night) 0%,rgb(32 34 34 / .84) calc(env(safe-area-inset-top) + 24px),
+      transparent calc(env(safe-area-inset-top) + 88px),transparent 79%,rgb(32 34 34 / .34) 90%,var(--phone-night) 100%);
+  }
+  .og-home .og-hero-body.og-container { order:1; width:100%; margin:0; padding:16px var(--phone-edge) 32px; }
+  .og-home-hero h1.og-display { max-width:20ch; margin:0; font-size:clamp(2rem,9.5vw,2.375rem); line-height:1.08; letter-spacing:-.045em; text-wrap:balance; }
+  .og-home-hero h1 br { display:none; }
+  .og-hero-description { margin:12px 0 0; font-size:1rem; line-height:1.5; }
+  .og-hero-actions { display:grid; grid-template-columns:minmax(0,1fr); gap:8px; max-width:none; margin:24px 0 0; }
+  .og-hero-actions .og-button { width:100%; min-height:var(--phone-control); border-radius:var(--phone-radius); padding:10px 16px; font-size:1rem; }
+  .og-hero-actions svg { display:none; }
+  .og-hero-actions .og-button--light { background:var(--phone-paper); color:var(--og-ink); }
+  .og-hero-actions .og-button--outline { background:transparent; border-color:#999a96; }
+  .og-home .og-hero-values {
+    order:2; width:100%; margin:0; padding:32px var(--phone-edge) 40px; gap:0; display:block;
+    background:var(--phone-paper); color:var(--og-ink);
+  }
+  .og-hero-values .og-mission { display:block; max-width:36ch; margin:0 0 24px; font:400 1.375rem/1.35 var(--og-serif); letter-spacing:-.024em; }
+  .og-hero-values > div { display:grid; align-items:baseline; grid-template-columns:minmax(7rem,1fr) 1.45fr; gap:12px; padding-block:12px; border-top:1px solid var(--og-line); }
+  .og-hero-values > div span { color:var(--og-ink); font:1.125rem/1.4 var(--og-serif); }
+  .og-hero-values > div p { padding-inline-end:44px; max-width:none; margin:0; color:var(--og-muted); font-size:.9375rem; line-height:1.5; }
+  .og-hero-values br { display:none; }
+  .og-entry-main { padding-block:32px 48px; }
+  .og-entry .og-entry-intro { gap:24px; }
+  .og-entry .og-entry-intro h1 { margin:12px 0; font-size:clamp(2rem,9vw,2.375rem); }
+  .og-entry .og-entry-lead { font-size:1rem; line-height:1.5; }
+  .og-entry .og-entry-actions { display:grid; gap:8px; margin-top:20px; }
+  .og-entry .og-button { min-height:var(--phone-control); border-radius:var(--phone-radius); }
+  .og-entry .og-editorial-photo { margin:0; border-radius:var(--phone-radius); overflow:hidden; }
+  .og-entry .og-editorial-photo img { aspect-ratio:3/2; object-fit:cover; }
+  .og-entry .og-entry-sections,.og-entry .og-giving { margin-top:32px; }
+  .og-entry-sections section,.og-giving-paths article { overflow-wrap:anywhere; }
+}
+
+@media (min-width:600px) and (max-width:932px) and (orientation:landscape) and (max-height:500px) and (pointer:coarse) {
+  .og-home-hero .og-hero-photo { height:82svh; }
+}
