@@ -298,8 +298,11 @@ test('hosted courtesy stays one inference after verified search and selection, a
   assert.equal(rejected.headers.get('x-eden-error-stage'),'social-output');
   const body=await rejected.json();
   assert.equal(body.error.code,'EDEN_INVALID_AGENT_OUTPUT');assert(!body.speechTicket);assert(!JSON.stringify(body).includes('food resources'));
+  headers['x-eden-reactions']='off';
   const recovered=await courtesy(selected);
   assert.equal(recovered.status,200);assert.equal((await recovered.json()).reply,'No problem!');
+  const mobileTool=captured.at(-1).payload.tools[0];assert(!JSON.stringify(mobileTool).includes('reaction'));
+  delete headers['x-eden-reactions'];
   const wrongReaction=await courtesy(selected);
   assert.equal(wrongReaction.status,502);assert.equal(wrongReaction.headers.get('x-eden-error-stage'),'social-output');
   assert.equal(captured.length,8);
